@@ -26,5 +26,6 @@ fn map() -> laravel::Result<&'static serde_json::Value> {
 pub async fn show(server: Section<OutpostServer>) -> laravel::Result<View> {
     let map = map()?.clone();
     let server = server.url.clone();
-    Ok(view("outpost", data! { map, server }).with_html("hud", unscripted_ui::render(&Outpost::default())?))
+    Ok(view("outpost", data! { map, server })
+        .with_html("hud", unscripted_ui::render(&Outpost::default())?))
 }

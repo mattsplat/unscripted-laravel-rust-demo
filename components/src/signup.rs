@@ -35,12 +35,15 @@ pub const FIELDS: [(&str, &str); 7] = [
     ("terms", "Terms"),
 ];
 
-pub const RESERVED: [&str; 8] = ["admin", "root", "support", "system", "null", "api", "www", "me"];
+pub const RESERVED: [&str; 8] = [
+    "admin", "root", "support", "system", "null", "api", "www", "me",
+];
 
 /// The one validator. Field errors, by field; empty when the form is good.
 pub fn check(form: &SignupForm) -> BTreeMap<String, Vec<String>> {
     let mut errors: BTreeMap<String, Vec<String>> = BTreeMap::new();
-    let mut add = |field: &str, message: String| errors.entry(field.to_owned()).or_default().push(message);
+    let mut add =
+        |field: &str, message: String| errors.entry(field.to_owned()).or_default().push(message);
 
     let name = form.name.trim();
     if name.is_empty() {
@@ -57,8 +60,14 @@ pub fn check(form: &SignupForm) -> BTreeMap<String, Vec<String>> {
         if !(3..=20).contains(&length) {
             add("username", "Usernames are 3 to 20 characters.".into());
         }
-        if !username.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_') {
-            add("username", "Use only lowercase letters, digits and _.".into());
+        if !username
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+        {
+            add(
+                "username",
+                "Use only lowercase letters, digits and _.".into(),
+            );
         }
         if RESERVED.contains(&username) {
             add("username", format!("\"{username}\" is reserved."));
@@ -79,11 +88,18 @@ pub fn check(form: &SignupForm) -> BTreeMap<String, Vec<String>> {
         if password.chars().count() < 10 {
             add("password", "Use at least 10 characters.".into());
         }
-        if !password.chars().any(|c| c.is_alphabetic()) || !password.chars().any(|c| c.is_ascii_digit()) {
+        if !password.chars().any(|c| c.is_alphabetic())
+            || !password.chars().any(|c| c.is_ascii_digit())
+        {
             add("password", "Use at least one letter and one digit.".into());
         }
-        if username.chars().count() >= 3 && password.to_lowercase().contains(&username.to_lowercase()) {
-            add("password", "Don't put your username in your password.".into());
+        if username.chars().count() >= 3
+            && password.to_lowercase().contains(&username.to_lowercase())
+        {
+            add(
+                "password",
+                "Don't put your username in your password.".into(),
+            );
         }
     }
 
@@ -114,7 +130,9 @@ pub fn check(form: &SignupForm) -> BTreeMap<String, Vec<String>> {
 
 /// One `@`, something before it, and a dotted domain after it, with no spaces.
 fn looks_like_email(email: &str) -> bool {
-    let Some((local, domain)) = email.split_once('@') else { return false };
+    let Some((local, domain)) = email.split_once('@') else {
+        return false;
+    };
     !local.is_empty()
         && !domain.contains('@')
         && !email.chars().any(char::is_whitespace)
@@ -130,14 +148,25 @@ pub const TAKEN: &str = "That username is taken.";
 pub async fn register(form: SignupForm) -> Result<String, ServerError> {
     let mut errors = check(&form);
     if !form.username.is_empty() && server::taken(&form.username) {
-        errors.entry("username".into()).or_default().push(TAKEN.into());
+        errors
+            .entry("username".into())
+            .or_default()
+            .push(TAKEN.into());
     }
     if !errors.is_empty() {
-        return Err(ServerError { status: 422, message: "The form has errors.".into(), errors });
+        return Err(ServerError {
+            status: 422,
+            message: "The form has errors.".into(),
+            errors,
+        });
     }
     // Checked and saved under one lock, so two pages can't take the same name at once.
     match server::save(&form.username) {
-        Some(n) => Ok(format!("Welcome, {}! You're member #{n}. Try signing up as \"{}\" again.", form.name.trim(), form.username)),
+        Some(n) => Ok(format!(
+            "Welcome, {}! You're member #{n}. Try signing up as \"{}\" again.",
+            form.name.trim(),
+            form.username
+        )),
         None => Err(ServerError::invalid("username", TAKEN)),
     }
 }
@@ -148,8 +177,14 @@ mod server {
     use std::sync::{LazyLock, Mutex};
 
     /// Usernames in use: a few to start, and everyone registered since the server started.
-    static TAKEN: LazyLock<Mutex<BTreeSet<String>>> =
-        LazyLock::new(|| Mutex::new(["matt", "taylor", "ferris", "laravel"].into_iter().map(String::from).collect()));
+    static TAKEN: LazyLock<Mutex<BTreeSet<String>>> = LazyLock::new(|| {
+        Mutex::new(
+            ["matt", "taylor", "ferris", "laravel"]
+                .into_iter()
+                .map(String::from)
+                .collect(),
+        )
+    });
 
     pub fn taken(username: &str) -> bool {
         TAKEN.lock().unwrap().contains(&username.to_lowercase())
@@ -246,25 +281,43 @@ impl Signup {
         if self.skip_browser {
             self.browser = Verdict {
                 state: "skipped".into(),
-                note: "Skipped: the form went straight to the server. For comparison, check() says:".into(),
+                note:
+                    "Skipped: the form went straight to the server. For comparison, check() says:"
+                        .into(),
                 said: said(&found),
             };
         } else {
             // Every field counts now, typed in or not.
             self.touched = FIELDS.iter().map(|(name, _)| name.to_string()).collect();
             if !found.is_empty() {
-                self.browser = Verdict { state: "errors".into(), note: "Stopped the submit. No request was made.".into(), said: said(&found) };
-                self.server = Verdict { state: "not-asked".into(), note: "Not asked: the browser caught it first.".into(), said: vec![] };
+                self.browser = Verdict {
+                    state: "errors".into(),
+                    note: "Stopped the submit. No request was made.".into(),
+                    said: said(&found),
+                };
+                self.server = Verdict {
+                    state: "not-asked".into(),
+                    note: "Not asked: the browser caught it first.".into(),
+                    said: vec![],
+                };
                 self.server_errors.clear();
                 self.refresh();
                 return;
             }
-            self.browser = Verdict { state: "ok".into(), note: "All good. Sent it to the server.".into(), said: vec![] };
+            self.browser = Verdict {
+                state: "ok".into(),
+                note: "All good. Sent it to the server.".into(),
+                said: vec![],
+            };
         }
 
         match register(form.clone()).await {
             Ok(welcome) => {
-                self.server = Verdict { state: "ok".into(), note: "Ran check() again, found the username free, and saved.".into(), said: vec![] };
+                self.server = Verdict {
+                    state: "ok".into(),
+                    note: "Ran check() again, found the username free, and saved.".into(),
+                    said: vec![],
+                };
                 self.server_errors.clear();
                 self.welcome = Some(welcome);
                 self.form = SignupForm::default();
@@ -278,7 +331,11 @@ impl Signup {
                 };
             }
             Err(error) if !error.errors.is_empty() => {
-                self.server = Verdict { state: "errors".into(), note: format!("Rejected it ({}).", error.status), said: said(&error.errors) };
+                self.server = Verdict {
+                    state: "errors".into(),
+                    note: format!("Rejected it ({}).", error.status),
+                    said: said(&error.errors),
+                };
                 // Same messages, apart from the one only the server can know?
                 let mut shared = error.errors.clone();
                 if let Some(messages) = shared.get_mut("username") {
@@ -289,7 +346,11 @@ impl Signup {
                 self.server_errors = error.errors;
             }
             Err(error) => {
-                self.server = Verdict { state: "failed".into(), note: format!("Failed: {error}"), said: vec![] };
+                self.server = Verdict {
+                    state: "failed".into(),
+                    note: format!("Failed: {error}"),
+                    said: vec![],
+                };
             }
         }
         self.refresh();
@@ -305,7 +366,10 @@ impl Signup {
     /// Starts again, keeping the toggle.
     pub fn reset(&mut self) {
         let skip = self.skip_browser;
-        *self = Signup { skip_browser: skip, ..Default::default() };
+        *self = Signup {
+            skip_browser: skip,
+            ..Default::default()
+        };
         self.refresh();
     }
 }
@@ -322,18 +386,31 @@ impl Signup {
 
 /// Each field's message: the server's, if it said one about the field as sent, else the
 /// browser's, once the field's been typed in.
-fn shown(found: &BTreeMap<String, Vec<String>>, server: &BTreeMap<String, Vec<String>>, touched: &[String]) -> BTreeMap<String, Shown> {
+fn shown(
+    found: &BTreeMap<String, Vec<String>>,
+    server: &BTreeMap<String, Vec<String>>,
+    touched: &[String],
+) -> BTreeMap<String, Shown> {
     let mut shown = BTreeMap::new();
     for (field, _) in FIELDS {
         let pick = if let Some(message) = server.get(field).and_then(|m| m.first()) {
             Some((message, "server"))
         } else if touched.iter().any(|t| t == field) {
-            found.get(field).and_then(|m| m.first()).map(|message| (message, "browser"))
+            found
+                .get(field)
+                .and_then(|m| m.first())
+                .map(|message| (message, "browser"))
         } else {
             None
         };
         if let Some((message, from)) = pick {
-            shown.insert(field.to_owned(), Shown { message: message.clone(), from: from.into() });
+            shown.insert(
+                field.to_owned(),
+                Shown {
+                    message: message.clone(),
+                    from: from.into(),
+                },
+            );
         }
     }
     shown
@@ -344,7 +421,12 @@ fn said(errors: &BTreeMap<String, Vec<String>>) -> Vec<Said> {
     let mut out = Vec::new();
     for (field, label) in FIELDS {
         for message in errors.get(field).into_iter().flatten() {
-            out.push(Said { field: field.into(), label: label.into(), message: message.clone(), server_only: message == TAKEN });
+            out.push(Said {
+                field: field.into(),
+                label: label.into(),
+                message: message.clone(),
+                server_only: message == TAKEN,
+            });
         }
     }
     out
@@ -391,7 +473,10 @@ mod tests {
         form.name = "   ".into();
         assert_eq!(errors_for(&form, "name"), ["Enter your name."]);
         form.name = "x".repeat(41);
-        assert_eq!(errors_for(&form, "name"), ["Keep your name to 40 characters."]);
+        assert_eq!(
+            errors_for(&form, "name"),
+            ["Keep your name to 40 characters."]
+        );
         form.name = "é".repeat(40);
         assert!(errors_for(&form, "name").is_empty());
     }
@@ -402,13 +487,25 @@ mod tests {
         form.password = "zzzzzzzzz9".into();
         form.confirmation = form.password.clone();
         form.username = "ab".into();
-        assert_eq!(errors_for(&form, "username"), ["Usernames are 3 to 20 characters."]);
+        assert_eq!(
+            errors_for(&form, "username"),
+            ["Usernames are 3 to 20 characters."]
+        );
         form.username = "a".repeat(21);
-        assert_eq!(errors_for(&form, "username"), ["Usernames are 3 to 20 characters."]);
+        assert_eq!(
+            errors_for(&form, "username"),
+            ["Usernames are 3 to 20 characters."]
+        );
         form.username = "Ada".into();
-        assert_eq!(errors_for(&form, "username"), ["Use only lowercase letters, digits and _."]);
+        assert_eq!(
+            errors_for(&form, "username"),
+            ["Use only lowercase letters, digits and _."]
+        );
         form.username = "ada-l".into();
-        assert_eq!(errors_for(&form, "username"), ["Use only lowercase letters, digits and _."]);
+        assert_eq!(
+            errors_for(&form, "username"),
+            ["Use only lowercase letters, digits and _."]
+        );
         form.username = "admin".into();
         assert_eq!(errors_for(&form, "username"), ["\"admin\" is reserved."]);
         form.username = "root".into();
@@ -420,9 +517,21 @@ mod tests {
     #[test]
     fn email_format() {
         let mut form = good();
-        for bad in ["ada", "ada@", "@example.com", "ada@example", "ada@@example.com", "ada @example.com", "ada@example..com"] {
+        for bad in [
+            "ada",
+            "ada@",
+            "@example.com",
+            "ada@example",
+            "ada@@example.com",
+            "ada @example.com",
+            "ada@example..com",
+        ] {
             form.email = bad.into();
-            assert_eq!(errors_for(&form, "email"), ["That doesn't look like an email address."], "{bad}");
+            assert_eq!(
+                errors_for(&form, "email"),
+                ["That doesn't look like an email address."],
+                "{bad}"
+            );
         }
         form.email = "  ".into();
         assert_eq!(errors_for(&form, "email"), ["Enter your email."]);
@@ -438,13 +547,25 @@ mod tests {
             form.confirmation = password.into();
         };
         set(&mut form, "abc123");
-        assert_eq!(errors_for(&form, "password"), ["Use at least 10 characters."]);
+        assert_eq!(
+            errors_for(&form, "password"),
+            ["Use at least 10 characters."]
+        );
         set(&mut form, "abcdefghijk");
-        assert_eq!(errors_for(&form, "password"), ["Use at least one letter and one digit."]);
+        assert_eq!(
+            errors_for(&form, "password"),
+            ["Use at least one letter and one digit."]
+        );
         set(&mut form, "12345678901");
-        assert_eq!(errors_for(&form, "password"), ["Use at least one letter and one digit."]);
+        assert_eq!(
+            errors_for(&form, "password"),
+            ["Use at least one letter and one digit."]
+        );
         set(&mut form, "my_ADA_1815_pw");
-        assert_eq!(errors_for(&form, "password"), ["Don't put your username in your password."]);
+        assert_eq!(
+            errors_for(&form, "password"),
+            ["Don't put your username in your password."]
+        );
         set(&mut form, "");
         assert_eq!(errors_for(&form, "password"), ["Choose a password."]);
     }
@@ -453,15 +574,28 @@ mod tests {
     fn confirmation_matches() {
         let mut form = good();
         form.confirmation = "".into();
-        assert_eq!(errors_for(&form, "confirmation"), ["Type your password again."]);
+        assert_eq!(
+            errors_for(&form, "confirmation"),
+            ["Type your password again."]
+        );
         form.confirmation = "engine1843y".into();
-        assert_eq!(errors_for(&form, "confirmation"), ["The passwords don't match."]);
+        assert_eq!(
+            errors_for(&form, "confirmation"),
+            ["The passwords don't match."]
+        );
     }
 
     #[test]
     fn age_is_a_number_and_13_or_more() {
         let mut form = good();
-        for (age, message) in [("", "Enter your age."), ("abc", "Age must be a whole number."), ("-3", "Age must be a whole number."), ("12.5", "Age must be a whole number."), ("12", "You must be 13 or older."), ("200", "That age doesn't look right.")] {
+        for (age, message) in [
+            ("", "Enter your age."),
+            ("abc", "Age must be a whole number."),
+            ("-3", "Age must be a whole number."),
+            ("12.5", "Age must be a whole number."),
+            ("12", "You must be 13 or older."),
+            ("200", "That age doesn't look right."),
+        ] {
             form.age = age.into();
             assert_eq!(errors_for(&form, "age"), [message], "{age}");
         }
@@ -482,14 +616,30 @@ mod tests {
         let mut server = BTreeMap::new();
         server.insert("username".to_string(), vec![TAKEN.to_string()]);
         let shown = shown(&found, &server, &["name".to_string()]);
-        assert_eq!(shown["name"], Shown { message: "Enter your name.".into(), from: "browser".into() });
-        assert_eq!(shown["username"], Shown { message: TAKEN.into(), from: "server".into() });
+        assert_eq!(
+            shown["name"],
+            Shown {
+                message: "Enter your name.".into(),
+                from: "browser".into()
+            }
+        );
+        assert_eq!(
+            shown["username"],
+            Shown {
+                message: TAKEN.into(),
+                from: "server".into()
+            }
+        );
         assert!(!shown.contains_key("email"));
     }
 
     #[test]
     fn the_component_state_round_trips_through_json() {
-        let mut signup = Signup { form: good(), touched: vec!["name".into()], ..Default::default() };
+        let mut signup = Signup {
+            form: good(),
+            touched: vec!["name".into()],
+            ..Default::default()
+        };
         signup.refresh();
         let json = serde_json::to_value(&signup).unwrap();
         assert_eq!(json["username"], "ada_1815");
@@ -514,31 +664,48 @@ mod tests {
         block_on(async {
             use unscripted_ui::testing::test;
             let mut page = test::<Signup>(serde_json::json!({})).await;
-            page.assert_see("check() finds 6 problems").assert_dont_see("Enter your email.");
+            page.assert_see("check() finds 6 problems")
+                .assert_dont_see("Enter your email.");
 
             // Typing shows the browser's message for that field only.
             page.set("username", "Root").await;
-            page.assert_see("Use only lowercase letters, digits and _.").assert_dont_see("Enter your email.");
+            page.assert_see("Use only lowercase letters, digits and _.")
+                .assert_dont_see("Enter your email.");
 
             // Submitting with the check on stops in the browser: the server isn't asked.
             page.call("submit", serde_json::json!([])).await;
-            page.assert_see("Stopped the submit").assert_see("Not asked").assert_see("Enter your email.");
+            page.assert_see("Stopped the submit")
+                .assert_see("Not asked")
+                .assert_see("Enter your email.");
 
             // Skipping it: the server says the same, and both panels agree.
             page.set("skip_browser", true).await;
             page.call("submit", serde_json::json!([])).await;
-            page.assert_see("Rejected it (422)").assert_see("Same messages from both");
-            assert_eq!(page.component().server_errors, check(&page.component().form));
+            page.assert_see("Rejected it (422)")
+                .assert_see("Same messages from both");
+            assert_eq!(
+                page.component().server_errors,
+                check(&page.component().form)
+            );
 
             // A good form with a taken name: only the server can say so.
-            for (field, value) in [("name", "Matt"), ("username", "ferris"), ("email", "m@example.com"), ("password", "longpass123"), ("confirmation", "longpass123"), ("age", "40")] {
+            for (field, value) in [
+                ("name", "Matt"),
+                ("username", "ferris"),
+                ("email", "m@example.com"),
+                ("password", "longpass123"),
+                ("confirmation", "longpass123"),
+                ("age", "40"),
+            ] {
                 page.set(field, value).await;
             }
             page.set("terms", true).await;
             page.assert_see("All good, says check()");
             page.set("skip_browser", false).await;
             page.call("submit", serde_json::json!([])).await;
-            page.assert_see("All good. Sent it to the server.").assert_see(TAKEN).assert_see("server only");
+            page.assert_see("All good. Sent it to the server.")
+                .assert_see(TAKEN)
+                .assert_see("server only");
 
             // A free name: saved, and the form starts again.
             page.set("username", "ferris_2").await;
@@ -553,20 +720,23 @@ mod tests {
     #[test]
     fn the_server_runs_the_same_check_and_knows_whos_taken() {
         block_on(async {
-        let mut form = good();
-        form.age = "9".into();
-        let error = register(form.clone()).await.unwrap_err();
-        assert_eq!(error.status, 422);
-        assert_eq!(error.errors, check(&form));
+            let mut form = good();
+            form.age = "9".into();
+            let error = register(form.clone()).await.unwrap_err();
+            assert_eq!(error.status, 422);
+            assert_eq!(error.errors, check(&form));
 
-        form.username = "matt".into();
-        form.age = "40".into();
-        let error = register(form.clone()).await.unwrap_err();
-        assert_eq!(error.errors["username"], [TAKEN]);
+            form.username = "matt".into();
+            form.age = "40".into();
+            let error = register(form.clone()).await.unwrap_err();
+            assert_eq!(error.errors["username"], [TAKEN]);
 
-        form.username = "fresh_name".into();
-        assert!(register(form.clone()).await.is_ok());
-        assert_eq!(register(form).await.unwrap_err().errors["username"], [TAKEN]);
+            form.username = "fresh_name".into();
+            assert!(register(form.clone()).await.is_ok());
+            assert_eq!(
+                register(form).await.unwrap_err().errors["username"],
+                [TAKEN]
+            );
         });
     }
 }

@@ -57,7 +57,16 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { max_width: 1280, crop: "none".into(), rotate: 0, grayscale: false, brightness: 0, contrast: 0, blur: 0, quality: 75 }
+        Self {
+            max_width: 1280,
+            crop: "none".into(),
+            rotate: 0,
+            grayscale: false,
+            brightness: 0,
+            contrast: 0,
+            blur: 0,
+            quality: 75,
+        }
     }
 }
 
@@ -73,7 +82,12 @@ pub struct Info {
 
 impl Info {
     fn new(width: u32, height: u32, bytes: usize) -> Self {
-        Self { width, height, bytes, size: size(bytes) }
+        Self {
+            width,
+            height,
+            bytes,
+            size: size(bytes),
+        }
     }
 }
 
@@ -101,7 +115,10 @@ pub struct Picked {
 }
 
 #[derive(Serialize, Deserialize, Default, Component)]
-#[component(template = "templates/image_editor.html", layout = "demos.image_editor")]
+#[component(
+    template = "templates/image_editor.html",
+    layout = "demos.image_editor"
+)]
 pub struct ImageEditor {
     pub settings: Settings,
     /// The picked file's name.
@@ -142,13 +159,20 @@ impl ImageEditor {
     pub fn picked(&mut self, file: Picked) {
         let started = std::time::Instant::now();
         // Raw base64, or a data URL.
-        let data = file.data.split_once(',').map_or(file.data.as_str(), |(_, data)| data);
+        let data = file
+            .data
+            .split_once(',')
+            .map_or(file.data.as_str(), |(_, data)| data);
         let result = BASE64
             .decode(data.trim())
             .map_err(|_| "That file couldn't be read.".to_owned())
             .and_then(|bytes| {
                 if bytes.len() > MAX_INPUT {
-                    return Err(format!("That's {}: pick a photo under {}.", size(bytes.len()), size(MAX_INPUT)));
+                    return Err(format!(
+                        "That's {}: pick a photo under {}.",
+                        size(bytes.len()),
+                        size(MAX_INPUT)
+                    ));
                 }
                 decode(&bytes)
             });
@@ -163,12 +187,21 @@ impl ImageEditor {
         let working = shrink(image, WORKING_SIDE);
         self.decode_ms = started.elapsed().as_millis() as u64;
         self.before = preview(&working, 320);
-        self.name = if file.name.is_empty() { "photo.jpg".into() } else { file.name };
+        self.name = if file.name.is_empty() {
+            "photo.jpg".into()
+        } else {
+            file.name
+        };
         self.original = Some(info);
         self.problem = None;
         self.uploaded = None;
         self.offline_note = None;
-        WORK.with(|w| *w.borrow_mut() = Some(Work { image: working, jpeg: Vec::new() }));
+        WORK.with(|w| {
+            *w.borrow_mut() = Some(Work {
+                image: working,
+                jpeg: Vec::new(),
+            })
+        });
         self.run();
         unscripted_ui::dispatch("image-editor:done", ());
     }
@@ -217,7 +250,8 @@ impl ImageEditor {
             None => {}
             Some(Ok((info, after))) => {
                 let original = self.original.as_ref().map_or(0, |o| o.bytes).max(1);
-                self.saved_percent = 100 - (info.bytes as f64 * 100.0 / original as f64).round() as i64;
+                self.saved_percent =
+                    100 - (info.bytes as f64 * 100.0 / original as f64).round() as i64;
                 self.output = Some(info);
                 self.after = after;
                 self.process_ms = started.elapsed().as_millis() as u64;
@@ -230,13 +264,19 @@ impl ImageEditor {
     /// Sends the JPEG, and only it.
     pub async fn upload(&mut self) -> Result<(), ServerError> {
         self.offline_note = None;
-        let jpeg = WORK.with(|w| w.borrow().as_ref().map(|work| work.jpeg.clone())).unwrap_or_default();
+        let jpeg = WORK
+            .with(|w| w.borrow().as_ref().map(|work| work.jpeg.clone()))
+            .unwrap_or_default();
         if jpeg.is_empty() {
             self.problem = Some("Pick a photo first.".into());
             return Ok(());
         }
         if jpeg.len() > MAX_UPLOAD {
-            let message = format!("The result is {}; the server takes up to {}. Lower the max width or the quality.", size(jpeg.len()), size(MAX_UPLOAD));
+            let message = format!(
+                "The result is {}; the server takes up to {}. Lower the max width or the quality.",
+                size(jpeg.len()),
+                size(MAX_UPLOAD)
+            );
             return Err(ServerError::invalid("upload", message));
         }
         let instead_of = self.original.as_ref().map_or(0, |o| o.bytes);
@@ -246,7 +286,10 @@ impl ImageEditor {
                 Ok(())
             }
             Err(error) if error.is_offline() => {
-                self.offline_note = Some("You're offline. Your edit is still here: upload again when you're back.".into());
+                self.offline_note = Some(
+                    "You're offline. Your edit is still here: upload again when you're back."
+                        .into(),
+                );
                 Ok(())
             }
             Err(error) => Err(error),
@@ -291,9 +334,13 @@ impl ImageEditor {
 /// Decodes a photo, turned as its EXIF orientation says (phones save them sideways), and its size.
 pub fn decode(bytes: &[u8]) -> Result<(DynamicImage, Info), String> {
     let unreadable = |_| "That isn't a photo this can read (JPEG or PNG).".to_owned();
-    let reader = ImageReader::new(Cursor::new(bytes)).with_guessed_format().map_err(|_| "That file couldn't be read.".to_owned())?;
+    let reader = ImageReader::new(Cursor::new(bytes))
+        .with_guessed_format()
+        .map_err(|_| "That file couldn't be read.".to_owned())?;
     let mut decoder = reader.into_decoder().map_err(unreadable)?;
-    let orientation = decoder.orientation().unwrap_or(image::metadata::Orientation::NoTransforms);
+    let orientation = decoder
+        .orientation()
+        .unwrap_or(image::metadata::Orientation::NoTransforms);
     let mut image = DynamicImage::from_decoder(decoder).map_err(unreadable)?;
     image.apply_orientation(orientation);
     let info = Info::new(image.width(), image.height(), bytes.len());
@@ -321,7 +368,11 @@ fn flatten(image: DynamicImage) -> DynamicImage {
 
 /// Scales down so the long side is at most `side`.
 fn shrink(image: DynamicImage, side: u32) -> DynamicImage {
-    if image.width().max(image.height()) <= side { image } else { image.thumbnail(side, side) }
+    if image.width().max(image.height()) <= side {
+        image
+    } else {
+        image.thumbnail(side, side)
+    }
 }
 
 /// The output: cropped, resized, rotated, filtered, and as a JPEG.
@@ -389,7 +440,9 @@ pub fn jpeg(image: &DynamicImage, quality: u8) -> Result<Vec<u8>, String> {
     let mut bytes = Vec::new();
     let encoder = JpegEncoder::new_with_quality(&mut bytes, quality.clamp(1, 100));
     match image {
-        DynamicImage::ImageLuma8(_) | DynamicImage::ImageRgb8(_) => image.write_with_encoder(encoder),
+        DynamicImage::ImageLuma8(_) | DynamicImage::ImageRgb8(_) => {
+            image.write_with_encoder(encoder)
+        }
         other => DynamicImage::ImageRgb8(other.to_rgb8()).write_with_encoder(encoder),
     }
     .map_err(|error| format!("Couldn't make the JPEG: {error}"))?;
@@ -398,7 +451,11 @@ pub fn jpeg(image: &DynamicImage, quality: u8) -> Result<Vec<u8>, String> {
 
 /// A small JPEG data URL of `image`, at most `width` wide, for the template.
 fn preview(image: &DynamicImage, width: u32) -> String {
-    let small = if image.width() > width { image.thumbnail(width, u32::MAX) } else { image.clone() };
+    let small = if image.width() > width {
+        image.thumbnail(width, u32::MAX)
+    } else {
+        image.clone()
+    };
     data_url(&jpeg(&small, 80).unwrap_or_default())
 }
 
@@ -432,21 +489,41 @@ pub fn size(bytes: usize) -> String {
 /// Keeps an edited photo. Anyone can call this with anything, so it checks the bytes really are
 /// an image, and not too big, before keeping them.
 #[server]
-pub async fn save(name: String, jpeg_base64: String, instead_of: usize) -> Result<Saved, ServerError> {
+pub async fn save(
+    name: String,
+    jpeg_base64: String,
+    instead_of: usize,
+) -> Result<Saved, ServerError> {
     // A base64 string is 4/3 of its bytes: refuse a huge one before decoding it.
     if jpeg_base64.len() > MAX_UPLOAD / 3 * 4 + 4 {
-        return Err(ServerError::invalid("upload", format!("That's over {}: make it smaller first.", size(MAX_UPLOAD))));
+        return Err(ServerError::invalid(
+            "upload",
+            format!("That's over {}: make it smaller first.", size(MAX_UPLOAD)),
+        ));
     }
-    let bytes = BASE64.decode(jpeg_base64.trim()).map_err(|_| ServerError::invalid("upload", "That upload wasn't readable."))?;
+    let bytes = BASE64
+        .decode(jpeg_base64.trim())
+        .map_err(|_| ServerError::invalid("upload", "That upload wasn't readable."))?;
     if bytes.len() > MAX_UPLOAD {
-        return Err(ServerError::invalid("upload", format!("That's over {}: make it smaller first.", size(MAX_UPLOAD))));
+        return Err(ServerError::invalid(
+            "upload",
+            format!("That's over {}: make it smaller first.", size(MAX_UPLOAD)),
+        ));
     }
-    let format = image::guess_format(&bytes).map_err(|_| ServerError::invalid("upload", "That isn't an image."))?;
+    let format = image::guess_format(&bytes)
+        .map_err(|_| ServerError::invalid("upload", "That isn't an image."))?;
     if !matches!(format, image::ImageFormat::Jpeg | image::ImageFormat::Png) {
         return Err(ServerError::invalid("upload", "Only JPEG or PNG, please."));
     }
-    let image = image::load_from_memory_with_format(&bytes, format).map_err(|_| ServerError::invalid("upload", "That isn't an image."))?;
-    Ok(store::keep(&name, &bytes, image.width(), image.height(), instead_of))
+    let image = image::load_from_memory_with_format(&bytes, format)
+        .map_err(|_| ServerError::invalid("upload", "That isn't an image."))?;
+    Ok(store::keep(
+        &name,
+        &bytes,
+        image.width(),
+        image.height(),
+        instead_of,
+    ))
 }
 
 /// What the server keeps: each upload's size, in memory, and its bytes in the temp directory.
@@ -460,7 +537,15 @@ mod store {
 
     pub fn keep(name: &str, bytes: &[u8], width: u32, height: u32, instead_of: usize) -> Saved {
         let mut kept = KEPT.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-        let saved = Saved { id: kept.len() as u64 + 1, width, height, bytes: bytes.len(), instead_of, size: super::size(bytes.len()), instead_of_size: super::size(instead_of) };
+        let saved = Saved {
+            id: kept.len() as u64 + 1,
+            width,
+            height,
+            bytes: bytes.len(),
+            instead_of,
+            size: super::size(bytes.len()),
+            instead_of_size: super::size(instead_of),
+        };
         let dir = std::env::temp_dir().join("unscripted-image-editor");
         if std::fs::create_dir_all(&dir).is_ok() {
             let _ = std::fs::write(dir.join(format!("{}.jpg", saved.id)), bytes);
@@ -478,9 +563,13 @@ mod tests {
 
     /// A 3000 x 2000 gradient, as PNG bytes: big, like a phone photo.
     fn photo() -> Vec<u8> {
-        let image = RgbImage::from_fn(3000, 2000, |x, y| Rgb([(x % 256) as u8, (y % 256) as u8, ((x + y) % 256) as u8]));
+        let image = RgbImage::from_fn(3000, 2000, |x, y| {
+            Rgb([(x % 256) as u8, (y % 256) as u8, ((x + y) % 256) as u8])
+        });
         let mut bytes = Vec::new();
-        DynamicImage::ImageRgb8(image).write_to(&mut Cursor::new(&mut bytes), ImageFormat::Png).unwrap();
+        DynamicImage::ImageRgb8(image)
+            .write_to(&mut Cursor::new(&mut bytes), ImageFormat::Png)
+            .unwrap();
         bytes
     }
 
@@ -490,7 +579,12 @@ mod tests {
         assert_eq!((info.width, info.height), (3000, 2000));
         let (out, jpeg) = process(&image, &Settings::default()).unwrap();
         assert_eq!((out.width(), out.height()), (1280, 853));
-        assert!(jpeg.len() < info.bytes / 4, "{} vs {}", jpeg.len(), info.bytes);
+        assert!(
+            jpeg.len() < info.bytes / 4,
+            "{} vs {}",
+            jpeg.len(),
+            info.bytes
+        );
         let (back, _) = decode(&jpeg).unwrap();
         assert_eq!((back.width(), back.height()), (1280, 853));
     }
@@ -506,18 +600,31 @@ mod tests {
     #[test]
     fn it_crops_then_rotates() {
         let (image, _) = decode(&photo()).unwrap();
-        let s = Settings { crop: "square".into(), max_width: 500, ..Settings::default() };
+        let s = Settings {
+            crop: "square".into(),
+            max_width: 500,
+            ..Settings::default()
+        };
         let (out, _) = process(&image, &s).unwrap();
         assert_eq!((out.width(), out.height()), (500, 500));
 
         // 16:9 as seen, after a quarter turn: the width is still the long side.
-        let s = Settings { crop: "16:9".into(), rotate: 90, max_width: 1600, ..Settings::default() };
+        let s = Settings {
+            crop: "16:9".into(),
+            rotate: 90,
+            max_width: 1600,
+            ..Settings::default()
+        };
         let (out, _) = process(&image, &s).unwrap();
         assert_eq!(out.width(), 1600);
         assert_eq!(out.height(), 900);
 
         // No crop, turned: 2000 wide before the max width.
-        let s = Settings { rotate: 270, max_width: 2560, ..Settings::default() };
+        let s = Settings {
+            rotate: 270,
+            max_width: 2560,
+            ..Settings::default()
+        };
         let (out, _) = process(&image, &s).unwrap();
         assert_eq!((out.width(), out.height()), (2000, 3000));
     }
@@ -526,9 +633,27 @@ mod tests {
     fn filters_and_quality_change_the_output() {
         let (image, _) = decode(&photo()).unwrap();
         let plain = process(&image, &Settings::default()).unwrap().1;
-        let low = process(&image, &Settings { quality: 30, ..Settings::default() }).unwrap().1;
+        let low = process(
+            &image,
+            &Settings {
+                quality: 30,
+                ..Settings::default()
+            },
+        )
+        .unwrap()
+        .1;
         assert!(low.len() < plain.len());
-        let gray = process(&image, &Settings { grayscale: true, brightness: 20, contrast: 30, blur: 2, ..Settings::default() }).unwrap();
+        let gray = process(
+            &image,
+            &Settings {
+                grayscale: true,
+                brightness: 20,
+                contrast: 30,
+                blur: 2,
+                ..Settings::default()
+            },
+        )
+        .unwrap();
         assert!(matches!(gray.0, DynamicImage::ImageLuma8(_)));
         assert!(gray.1.len() < plain.len());
     }
@@ -537,7 +662,9 @@ mod tests {
     fn transparency_goes_on_white() {
         let image = RgbaImage::from_pixel(10, 10, Rgba([0, 0, 0, 0]));
         let mut bytes = Vec::new();
-        DynamicImage::ImageRgba8(image).write_to(&mut Cursor::new(&mut bytes), ImageFormat::Png).unwrap();
+        DynamicImage::ImageRgba8(image)
+            .write_to(&mut Cursor::new(&mut bytes), ImageFormat::Png)
+            .unwrap();
         let (decoded, _) = decode(&bytes).unwrap();
         assert_eq!(decoded.to_rgb8().get_pixel(5, 5), &Rgb([255, 255, 255]));
     }
@@ -553,9 +680,17 @@ mod tests {
         let (image, _) = decode(&photo()).unwrap();
         let jpeg = process(&image, &Settings::default()).unwrap().1;
         let saved = run(save("a.jpg".into(), BASE64.encode(&jpeg), 123)).unwrap();
-        assert_eq!((saved.width, saved.height, saved.bytes, saved.instead_of), (1280, 853, jpeg.len(), 123));
+        assert_eq!(
+            (saved.width, saved.height, saved.bytes, saved.instead_of),
+            (1280, 853, jpeg.len(), 123)
+        );
 
-        let error = run(save("a.jpg".into(), BASE64.encode(b"<script>hi</script>"), 0)).unwrap_err();
+        let error = run(save(
+            "a.jpg".into(),
+            BASE64.encode(b"<script>hi</script>"),
+            0,
+        ))
+        .unwrap_err();
         assert_eq!(error.status, 422);
         assert!(error.errors.contains_key("upload"));
         let error = run(save("a.jpg".into(), "not base64!!".into(), 0)).unwrap_err();
@@ -568,7 +703,10 @@ mod tests {
     fn futures_lite<T>(future: impl std::future::Future<Output = T>) -> T {
         use std::task::{Context, Poll, Waker};
         let mut future = std::pin::pin!(future);
-        match future.as_mut().poll(&mut Context::from_waker(Waker::noop())) {
+        match future
+            .as_mut()
+            .poll(&mut Context::from_waker(Waker::noop()))
+        {
             Poll::Ready(value) => value,
             Poll::Pending => panic!("the server function waited"),
         }
@@ -582,24 +720,37 @@ mod tests {
 
         let picked = json!({ "name": "big.png", "data": BASE64.encode(photo()) });
         futures_lite(editor.call("picked", json!([picked])));
-        editor.assert_dispatched("image-editor:done").assert_see("3000 × 2000").assert_see("1280 × 853").assert_see("smaller");
+        editor
+            .assert_dispatched("image-editor:done")
+            .assert_see("3000 × 2000")
+            .assert_see("1280 × 853")
+            .assert_see("smaller");
 
         futures_lite(editor.set("settings.max_width", 400));
-        editor.assert_dispatched("image-editor:process").assert_see("Processing…");
+        editor
+            .assert_dispatched("image-editor:process")
+            .assert_see("Processing…");
         futures_lite(editor.call("run", json!([])));
-        editor.assert_see("400 × 267").assert_dont_see("Processing…");
+        editor
+            .assert_see("400 × 267")
+            .assert_dont_see("Processing…");
 
         futures_lite(editor.call("rotate_right", json!([])));
         futures_lite(editor.call("run", json!([])));
         editor.assert_see("400 × 600"); // still 400 wide, turned
 
         futures_lite(editor.call("upload", json!([])));
-        editor.assert_has_no_errors().assert_see("Uploaded").assert_see("instead of");
+        editor
+            .assert_has_no_errors()
+            .assert_see("Uploaded")
+            .assert_see("instead of");
 
         // A file that isn't an image says so, and keeps the photo there was.
         let junk = json!({ "name": "x.png", "data": BASE64.encode(b"nope") });
         futures_lite(editor.call("picked", json!([junk])));
-        editor.assert_see("isn&#x27;t a photo").assert_see("400 × 600");
+        editor
+            .assert_see("isn&#x27;t a photo")
+            .assert_see("400 × 600");
     }
 
     #[test]

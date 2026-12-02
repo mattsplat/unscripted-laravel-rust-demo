@@ -17,4 +17,12 @@ pub use outpost::Outpost;
 pub use secret_chat::SecretChat;
 pub use signup::Signup;
 
-unscripted_ui::start!(Outpost, Editor, Signup, Markdown, ImageEditor, SecretChat, DataLab);
+unscripted_ui::start!(
+    Outpost,
+    Editor,
+    Signup,
+    Markdown,
+    ImageEditor,
+    SecretChat,
+    DataLab
+);

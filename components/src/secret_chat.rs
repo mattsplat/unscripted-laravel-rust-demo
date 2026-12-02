@@ -157,7 +157,10 @@ impl SecretChat {
             return Err(ServerError::invalid("draft", "Say something first."));
         }
         if text.chars().count() > MAX_TEXT {
-            return Err(ServerError::invalid("draft", format!("Keep it under {MAX_TEXT} characters.")));
+            return Err(ServerError::invalid(
+                "draft",
+                format!("Keep it under {MAX_TEXT} characters."),
+            ));
         }
         let Some(me) = self.me.clone() else {
             self.problem = Some("Still making your key: try again in a moment.".into());
@@ -168,7 +171,11 @@ impl SecretChat {
             .iter()
             .filter_map(|member| {
                 let (nonce, ciphertext) = keys::seal(&member.public_key, &text)?;
-                Some(Envelope { to: member.id, nonce, ciphertext })
+                Some(Envelope {
+                    to: member.id,
+                    nonce,
+                    ciphertext,
+                })
             })
             .collect();
         match post_sealed(self.room.clone(), me.id, me.token.clone(), envelopes).await {
@@ -177,9 +184,12 @@ impl SecretChat {
                 self.draft.clear();
                 self.problem = None;
             }
-            Err(error) if error.is_offline() => self.problem = Some("Offline: your message is still in the box.".into()),
+            Err(error) if error.is_offline() => {
+                self.problem = Some("Offline: your message is still in the box.".into())
+            }
             Err(error) if error.status == 401 => {
-                self.problem = Some("The server had forgotten you: joined again. Send it once more.".into());
+                self.problem =
+                    Some("The server had forgotten you: joined again. Send it once more.".into());
                 self.rejoin().await;
             }
             Err(error) => return Err(error),
@@ -209,7 +219,10 @@ impl SecretChat {
         self.wire.clear();
         let public_key = keys::generate();
         self.join_with(public_key).await;
-        self.notice("You have a new key. Messages sealed to your old one can't be opened here any more.".into());
+        self.notice(
+            "You have a new key. Messages sealed to your old one can't be opened here any more."
+                .into(),
+        );
     }
 
     /// Every 20 seconds: the server can't see a tab close, so it forgets members it hasn't heard
@@ -236,7 +249,11 @@ impl SecretChat {
     async fn join_with(&mut self, public_key: String) {
         match join_room(self.room.clone(), self.name.clone(), public_key.clone()).await {
             Ok(joined) => {
-                self.me = Some(Me { id: joined.id, token: joined.token, public_key });
+                self.me = Some(Me {
+                    id: joined.id,
+                    token: joined.token,
+                    public_key,
+                });
                 self.set_roster(joined.members, false);
                 self.sealed_before = joined.sealed.iter().map(|s| s.envelopes.len()).sum();
                 for sealed in joined.sealed {
@@ -244,7 +261,12 @@ impl SecretChat {
                 }
                 self.problem = None;
             }
-            Err(error) if error.is_offline() => self.problem = Some("Offline: your key is made, but you can't join until the server is back.".into()),
+            Err(error) if error.is_offline() => {
+                self.problem = Some(
+                    "Offline: your key is made, but you can't join until the server is back."
+                        .into(),
+                )
+            }
             Err(error) => self.problem = Some(error.message),
         }
     }
@@ -260,19 +282,46 @@ impl SecretChat {
     fn set_roster(&mut self, members: Vec<Member>, announce: bool) {
         let my_id = self.me.as_ref().map(|me| me.id);
         if announce && my_id.is_some() {
-            for gone in self.members.iter().filter(|old| !members.iter().any(|m| m.id == old.id)) {
+            for gone in self
+                .members
+                .iter()
+                .filter(|old| !members.iter().any(|m| m.id == old.id))
+            {
                 let line = format!("{} left.", gone.name);
-                self.lines.push(Line { key: String::new(), who: String::new(), text: line, kind: "notice".into() });
+                self.lines.push(Line {
+                    key: String::new(),
+                    who: String::new(),
+                    text: line,
+                    kind: "notice".into(),
+                });
             }
-            for new in members.iter().filter(|m| !self.members.iter().any(|old| old.id == m.id) && Some(m.id) != my_id) {
-                let line = format!("{} joined with safety number {}.", new.name, keys::fingerprint(&new.public_key));
-                self.lines.push(Line { key: String::new(), who: String::new(), text: line, kind: "notice".into() });
+            for new in members
+                .iter()
+                .filter(|m| !self.members.iter().any(|old| old.id == m.id) && Some(m.id) != my_id)
+            {
+                let line = format!(
+                    "{} joined with safety number {}.",
+                    new.name,
+                    keys::fingerprint(&new.public_key)
+                );
+                self.lines.push(Line {
+                    key: String::new(),
+                    who: String::new(),
+                    text: line,
+                    kind: "notice".into(),
+                });
             }
             self.number_lines();
         }
         self.members = members
             .into_iter()
-            .map(|m| Shown { fingerprint: keys::fingerprint(&m.public_key), me: Some(m.id) == my_id, id: m.id, name: m.name, public_key: m.public_key })
+            .map(|m| Shown {
+                fingerprint: keys::fingerprint(&m.public_key),
+                me: Some(m.id) == my_id,
+                id: m.id,
+                name: m.name,
+                public_key: m.public_key,
+            })
             .collect();
     }
 
@@ -282,7 +331,12 @@ impl SecretChat {
             return;
         }
         let my_id = self.me.as_ref().map(|me| me.id);
-        let name_of = |id: u64| self.members.iter().find(|m| m.id == id).map_or_else(|| format!("member #{id}"), |m| m.name.clone());
+        let name_of = |id: u64| {
+            self.members
+                .iter()
+                .find(|m| m.id == id)
+                .map_or_else(|| format!("member #{id}"), |m| m.name.clone())
+        };
         let sender = self.members.iter().find(|m| m.id == sealed.from).cloned();
         let wire = Wire {
             id: sealed.id,
@@ -291,17 +345,38 @@ impl SecretChat {
             envelopes: sealed
                 .envelopes
                 .iter()
-                .map(|e| WireEnvelope { to: e.to, to_name: name_of(e.to), nonce: e.nonce.clone(), ciphertext: e.ciphertext.clone(), for_me: Some(e.to) == my_id })
+                .map(|e| WireEnvelope {
+                    to: e.to,
+                    to_name: name_of(e.to),
+                    nonce: e.nonce.clone(),
+                    ciphertext: e.ciphertext.clone(),
+                    for_me: Some(e.to) == my_id,
+                })
                 .collect(),
         };
         self.wire.insert(0, wire);
         self.wire.truncate(KEEP);
 
         // Sealed before this key existed, or to someone else: nothing to show in the chat.
-        let Some(envelope) = sealed.envelopes.iter().find(|e| Some(e.to) == my_id) else { return };
+        let Some(envelope) = sealed.envelopes.iter().find(|e| Some(e.to) == my_id) else {
+            return;
+        };
         let key = format!("m{}", sealed.id);
-        let line = match sender.as_ref().and_then(|s| keys::open(&s.public_key, &envelope.nonce, &envelope.ciphertext)) {
-            Some(text) => Line { key, who: sender.map(|s| s.name).unwrap_or_default(), text, kind: if Some(sealed.from) == my_id { "mine" } else { "theirs" }.into() },
+        let line = match sender
+            .as_ref()
+            .and_then(|s| keys::open(&s.public_key, &envelope.nonce, &envelope.ciphertext))
+        {
+            Some(text) => Line {
+                key,
+                who: sender.map(|s| s.name).unwrap_or_default(),
+                text,
+                kind: if Some(sealed.from) == my_id {
+                    "mine"
+                } else {
+                    "theirs"
+                }
+                .into(),
+            },
             None => Line {
                 key,
                 who: name_of(sealed.from),
@@ -318,7 +393,12 @@ impl SecretChat {
     }
 
     fn notice(&mut self, text: String) {
-        self.lines.push(Line { key: String::new(), who: String::new(), text, kind: "notice".into() });
+        self.lines.push(Line {
+            key: String::new(),
+            who: String::new(),
+            text,
+            kind: "notice".into(),
+        });
         self.number_lines();
     }
 
@@ -361,15 +441,27 @@ mod keys {
     }
 
     pub fn public() -> Option<String> {
-        SECRET.with(|s| s.borrow().as_ref().map(|secret| B64.encode(secret.public_key().as_bytes())))
+        SECRET.with(|s| {
+            s.borrow()
+                .as_ref()
+                .map(|secret| B64.encode(secret.public_key().as_bytes()))
+        })
     }
 
     pub fn seal(to: &str, text: &str) -> Option<(String, String)> {
-        SECRET.with(|s| s.borrow().as_ref().and_then(|secret| seal_with(secret, to, text)))
+        SECRET.with(|s| {
+            s.borrow()
+                .as_ref()
+                .and_then(|secret| seal_with(secret, to, text))
+        })
     }
 
     pub fn open(from: &str, nonce: &str, ciphertext: &str) -> Option<String> {
-        SECRET.with(|s| s.borrow().as_ref().and_then(|secret| open_with(secret, from, nonce, ciphertext)))
+        SECRET.with(|s| {
+            s.borrow()
+                .as_ref()
+                .and_then(|secret| open_with(secret, from, nonce, ciphertext))
+        })
     }
 
     pub fn public_key(text: &str) -> Option<PublicKey> {
@@ -386,13 +478,23 @@ mod keys {
     }
 
     /// Opens what `from` sealed to us. `None` if it was changed, or sealed by another key.
-    pub fn open_with(secret: &SecretKey, from: &str, nonce: &str, ciphertext: &str) -> Option<String> {
+    pub fn open_with(
+        secret: &SecretKey,
+        from: &str,
+        nonce: &str,
+        ciphertext: &str,
+    ) -> Option<String> {
         let opener = SalsaBox::new(&public_key(from)?, secret);
         let nonce = B64.decode(nonce).ok()?;
         if nonce.len() != 24 {
             return None;
         }
-        let plain = opener.decrypt(Nonce::from_slice(&nonce), B64.decode(ciphertext).ok()?.as_slice()).ok()?;
+        let plain = opener
+            .decrypt(
+                Nonce::from_slice(&nonce),
+                B64.decode(ciphertext).ok()?.as_slice(),
+            )
+            .ok()?;
         String::from_utf8(plain).ok()
     }
 
@@ -401,7 +503,9 @@ mod keys {
     /// given, so two people comparing them would see a swapped key. A forger would need to make
     /// a key whose number matches, about 2^100 tries. Not a valid key: "unreadable key".
     pub fn fingerprint(public: &str) -> String {
-        let Some(key) = public_key(public) else { return "unreadable key".into() };
+        let Some(key) = public_key(public) else {
+            return "unreadable key".into();
+        };
         key.as_bytes()[..30]
             .chunks(5)
             .map(|chunk| {
@@ -415,28 +519,47 @@ mod keys {
     /// A name to start with. Not secret, so the server makes it (in `mount`).
     #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     pub fn random_name() -> String {
-        const ANIMALS: [&str; 12] = ["Otter", "Heron", "Lynx", "Badger", "Wren", "Marten", "Ibex", "Puffin", "Gecko", "Bison", "Tern", "Okapi"];
+        const ANIMALS: [&str; 12] = [
+            "Otter", "Heron", "Lynx", "Badger", "Wren", "Marten", "Ibex", "Puffin", "Gecko",
+            "Bison", "Tern", "Okapi",
+        ];
         let mut bytes = [0u8; 2];
         let _ = getrandom::getrandom(&mut bytes);
-        format!("{} {}", ANIMALS[usize::from(bytes[0]) % ANIMALS.len()], 10 + usize::from(bytes[1]) % 90)
+        format!(
+            "{} {}",
+            ANIMALS[usize::from(bytes[0]) % ANIMALS.len()],
+            10 + usize::from(bytes[1]) % 90
+        )
     }
 }
 
 // ---- The server: a roster and envelopes it can't open ---------------------------------------------
 
 #[server]
-pub async fn join_room(room: String, name: String, public_key: String) -> Result<Joined, ServerError> {
+pub async fn join_room(
+    room: String,
+    name: String,
+    public_key: String,
+) -> Result<Joined, ServerError> {
     check_room(&room)?;
     if keys::public_key(&public_key).is_none() {
         return Err(ServerError::new(422, "That isn't an x25519 public key."));
     }
     let joined = server::join(&room, clean_name(&name), public_key)?;
-    unscripted_ui::publish_to_others(format!("secret.{room}"), News::Roster(joined.members.clone()));
+    unscripted_ui::publish_to_others(
+        format!("secret.{room}"),
+        News::Roster(joined.members.clone()),
+    );
     Ok(joined)
 }
 
 #[server]
-pub async fn post_sealed(room: String, from: u64, token: String, envelopes: Vec<Envelope>) -> Result<Sealed, ServerError> {
+pub async fn post_sealed(
+    room: String,
+    from: u64,
+    token: String,
+    envelopes: Vec<Envelope>,
+) -> Result<Sealed, ServerError> {
     check_room(&room)?;
     let (sealed, pruned) = server::post(&room, from, &token, envelopes)?;
     if let Some(members) = pruned {
@@ -447,7 +570,12 @@ pub async fn post_sealed(room: String, from: u64, token: String, envelopes: Vec<
 }
 
 #[server]
-pub async fn rename_member(room: String, id: u64, token: String, name: String) -> Result<Vec<Member>, ServerError> {
+pub async fn rename_member(
+    room: String,
+    id: u64,
+    token: String,
+    name: String,
+) -> Result<Vec<Member>, ServerError> {
     check_room(&room)?;
     let members = server::rename(&room, id, &token, clean_name(&name))?;
     unscripted_ui::publish_to_others(format!("secret.{room}"), News::Roster(members.clone()));
@@ -475,13 +603,26 @@ pub async fn ping_room(room: String, id: u64, token: String) -> Result<bool, Ser
 
 #[cfg(not(target_arch = "wasm32"))]
 fn check_room(room: &str) -> Result<(), ServerError> {
-    if room == LOBBY { Ok(()) } else { Err(ServerError::new(404, "There's only the lobby.")) }
+    if room == LOBBY {
+        Ok(())
+    } else {
+        Err(ServerError::new(404, "There's only the lobby."))
+    }
 }
 
 #[cfg(not(target_arch = "wasm32"))]
 fn clean_name(name: &str) -> String {
-    let name: String = name.trim().chars().filter(|c| !c.is_control()).take(24).collect();
-    if name.is_empty() { "Someone".into() } else { name }
+    let name: String = name
+        .trim()
+        .chars()
+        .filter(|c| !c.is_control())
+        .take(24)
+        .collect();
+    if name.is_empty() {
+        "Someone".into()
+    } else {
+        name
+    }
 }
 
 /// What the server keeps, in memory: names, public keys, and envelopes it can't open.
@@ -540,7 +681,9 @@ mod server {
     static ROOMS: LazyLock<Mutex<HashMap<String, Room>>> = LazyLock::new(Default::default);
 
     fn with_room<T>(name: &str, f: impl FnOnce(&mut Room) -> T) -> T {
-        let mut rooms = ROOMS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut rooms = ROOMS
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         f(rooms.entry(name.to_owned()).or_default())
     }
 
@@ -554,17 +697,38 @@ mod server {
         with_room(room, |room| {
             room.prune();
             if room.seats.len() >= MAX_MEMBERS {
-                return Err(ServerError::new(429, "The room is full: try again in a couple of minutes."));
+                return Err(ServerError::new(
+                    429,
+                    "The room is full: try again in a couple of minutes.",
+                ));
             }
-            let member = Member { id: NEXT.fetch_add(1, Ordering::Relaxed), name, public_key };
+            let member = Member {
+                id: NEXT.fetch_add(1, Ordering::Relaxed),
+                name,
+                public_key,
+            };
             let token = token();
-            room.seats.push(Seat { member: member.clone(), token: token.clone(), seen: Instant::now() });
-            Ok(Joined { id: member.id, token, members: room.members(), sealed: room.sealed.iter().cloned().collect() })
+            room.seats.push(Seat {
+                member: member.clone(),
+                token: token.clone(),
+                seen: Instant::now(),
+            });
+            Ok(Joined {
+                id: member.id,
+                token,
+                members: room.members(),
+                sealed: room.sealed.iter().cloned().collect(),
+            })
         })
     }
 
     /// Keeps and returns the envelopes, if each is to a member and looks like ciphertext.
-    pub fn post(room: &str, from: u64, token: &str, envelopes: Vec<Envelope>) -> Result<(Sealed, Option<Vec<Member>>), ServerError> {
+    pub fn post(
+        room: &str,
+        from: u64,
+        token: &str,
+        envelopes: Vec<Envelope>,
+    ) -> Result<(Sealed, Option<Vec<Member>>), ServerError> {
         with_room(room, |room| {
             let pruned = room.prune();
             room.seat(from, token)?.seen = Instant::now();
@@ -575,12 +739,20 @@ mod server {
                 let to_a_member = room.seats.iter().any(|seat| seat.member.id == envelope.to);
                 let once = !envelopes[..i].iter().any(|other| other.to == envelope.to);
                 let nonce = B64.decode(&envelope.nonce).is_ok_and(|n| n.len() == 24);
-                let fits = envelope.ciphertext.len() <= MAX_CIPHERTEXT && B64.decode(&envelope.ciphertext).is_ok();
+                let fits = envelope.ciphertext.len() <= MAX_CIPHERTEXT
+                    && B64.decode(&envelope.ciphertext).is_ok();
                 if !(to_a_member && once && nonce && fits) {
-                    return Err(ServerError::new(422, "An envelope is addressed to someone who isn't here, or isn't ciphertext."));
+                    return Err(ServerError::new(
+                        422,
+                        "An envelope is addressed to someone who isn't here, or isn't ciphertext.",
+                    ));
                 }
             }
-            let sealed = Sealed { id: NEXT.fetch_add(1, Ordering::Relaxed), from, envelopes };
+            let sealed = Sealed {
+                id: NEXT.fetch_add(1, Ordering::Relaxed),
+                from,
+                envelopes,
+            };
             room.sealed.push_back(sealed.clone());
             while room.sealed.len() > KEEP {
                 room.sealed.pop_front();
@@ -589,7 +761,12 @@ mod server {
         })
     }
 
-    pub fn rename(room: &str, id: u64, token: &str, name: String) -> Result<Vec<Member>, ServerError> {
+    pub fn rename(
+        room: &str,
+        id: u64,
+        token: &str,
+        name: String,
+    ) -> Result<Vec<Member>, ServerError> {
         with_room(room, |room| {
             let seat = room.seat(id, token)?;
             seat.member.name = name;
@@ -609,7 +786,10 @@ mod server {
     pub fn ping(room: &str, id: u64, token: &str) -> (bool, Option<Vec<Member>>) {
         with_room(room, |room| {
             let pruned = room.prune();
-            let here = room.seat(id, token).map(|seat| seat.seen = Instant::now()).is_ok();
+            let here = room
+                .seat(id, token)
+                .map(|seat| seat.seen = Instant::now())
+                .is_ok();
             (here, pruned)
         })
     }
@@ -629,7 +809,11 @@ mod tests {
 
     #[test]
     fn a_message_sealed_to_several_members_opens_for_each_and_only_with_the_right_keys() {
-        let (ann, bob, cat) = (SecretKey::generate(&mut OsRng), SecretKey::generate(&mut OsRng), SecretKey::generate(&mut OsRng));
+        let (ann, bob, cat) = (
+            SecretKey::generate(&mut OsRng),
+            SecretKey::generate(&mut OsRng),
+            SecretKey::generate(&mut OsRng),
+        );
         let eve = SecretKey::generate(&mut OsRng);
         let mut envelopes = Vec::new();
         for to in [&ann, &bob, &cat] {
@@ -638,7 +822,10 @@ mod tests {
         // Each nonce is fresh, so the same text seals differently each time.
         assert_ne!(envelopes[0].1, envelopes[1].1);
         for (to, (nonce, ciphertext)) in &envelopes {
-            assert_eq!(open_with(to, &b64(&ann), nonce, ciphertext).as_deref(), Some("meet at noon"));
+            assert_eq!(
+                open_with(to, &b64(&ann), nonce, ciphertext).as_deref(),
+                Some("meet at noon")
+            );
             // Someone else, or the wrong sender's key, can't open it.
             assert_eq!(open_with(&eve, &b64(&ann), nonce, ciphertext), None);
             assert_eq!(open_with(to, &b64(&eve), nonce, ciphertext), None);
@@ -652,16 +839,31 @@ mod tests {
     fn a_changed_envelope_doesnt_open() {
         use base64::Engine;
         let b64e = base64::engine::general_purpose::STANDARD;
-        let (ann, bob) = (SecretKey::generate(&mut OsRng), SecretKey::generate(&mut OsRng));
+        let (ann, bob) = (
+            SecretKey::generate(&mut OsRng),
+            SecretKey::generate(&mut OsRng),
+        );
         let (nonce, ciphertext) = seal_with(&ann, &b64(&bob), "pay 10").unwrap();
         let mut bytes = b64e.decode(&ciphertext).unwrap();
         bytes[20] ^= 1;
-        assert_eq!(open_with(&bob, &b64(&ann), &nonce, &b64e.encode(&bytes)), None);
+        assert_eq!(
+            open_with(&bob, &b64(&ann), &nonce, &b64e.encode(&bytes)),
+            None
+        );
         let mut nonce_bytes = b64e.decode(&nonce).unwrap();
         nonce_bytes[0] ^= 1;
-        assert_eq!(open_with(&bob, &b64(&ann), &b64e.encode(&nonce_bytes), &ciphertext), None);
-        assert_eq!(open_with(&bob, &b64(&ann), "not base64!", &ciphertext), None);
-        assert_eq!(open_with(&bob, &b64(&ann), &nonce, &ciphertext).as_deref(), Some("pay 10"));
+        assert_eq!(
+            open_with(&bob, &b64(&ann), &b64e.encode(&nonce_bytes), &ciphertext),
+            None
+        );
+        assert_eq!(
+            open_with(&bob, &b64(&ann), "not base64!", &ciphertext),
+            None
+        );
+        assert_eq!(
+            open_with(&bob, &b64(&ann), &nonce, &ciphertext).as_deref(),
+            Some("pay 10")
+        );
     }
 
     #[test]
@@ -671,7 +873,10 @@ mod tests {
         let me = generate();
         assert_eq!(public().as_deref(), Some(me.as_str()));
         let (nonce, ciphertext) = seal(&me, "note to self").unwrap();
-        assert_eq!(open(&me, &nonce, &ciphertext).as_deref(), Some("note to self"));
+        assert_eq!(
+            open(&me, &nonce, &ciphertext).as_deref(),
+            Some("note to self")
+        );
         // A new identity can't open what the old one was sent.
         let next = generate();
         assert_ne!(next, me);
@@ -683,11 +888,18 @@ mod tests {
         let key = b64(&SecretKey::generate(&mut OsRng));
         let number = fingerprint(&key);
         assert_eq!(number.len(), 35);
-        assert!(number.split(' ').all(|group| group.len() == 5 && group.chars().all(|c| c.is_ascii_digit())));
+        assert!(
+            number
+                .split(' ')
+                .all(|group| group.len() == 5 && group.chars().all(|c| c.is_ascii_digit()))
+        );
         assert_eq!(fingerprint(&key), number);
         assert_ne!(fingerprint(&b64(&SecretKey::generate(&mut OsRng))), number);
         // All-zero bytes: every group is 00000.
-        assert_eq!(fingerprint(&format!("{}=", "A".repeat(43))), "00000 00000 00000 00000 00000 00000");
+        assert_eq!(
+            fingerprint(&format!("{}=", "A".repeat(43))),
+            "00000 00000 00000 00000 00000 00000"
+        );
         assert_eq!(fingerprint("short"), "unreadable key");
     }
 }

@@ -180,9 +180,20 @@ impl Outpost {
             #[serde(default)]
             gun: usize,
         }
-        let Ok(said) = serde_json::from_str::<Said>(&json) else { return };
+        let Ok(said) = serde_json::from_str::<Said>(&json) else {
+            return;
+        };
         let who = |id: u32| {
-            self.players.iter().find(|p| p.id == id).map_or_else(|| Who { name: "?".into(), team: 0 }, |p| Who { name: p.name.clone(), team: p.team })
+            self.players.iter().find(|p| p.id == id).map_or_else(
+                || Who {
+                    name: "?".into(),
+                    team: 0,
+                },
+                |p| Who {
+                    name: p.name.clone(),
+                    team: p.team,
+                },
+            )
         };
         self.kills += 1;
         let kill = Kill {

@@ -104,7 +104,9 @@ impl Editor {
     pub async fn toggle_pause(&mut self) {
         self.paused = !self.paused;
         if self.paused {
-            self.note("Sync paused: edits stay in this tab, and edits from elsewhere wait for you.");
+            self.note(
+                "Sync paused: edits stay in this tab, and edits from elsewhere wait for you.",
+            );
         } else {
             self.note("Sync resumed.");
             self.flush().await;
@@ -151,7 +153,7 @@ impl Editor {
     async fn typed(&mut self) {
         let new_text: String = self.text.chars().take(MAX_CHARS).collect();
         let update = self.with_replica(|doc| apply_local(doc, &new_text));
-        self.text = self.with_replica(|doc| text_of(doc));
+        self.text = self.with_replica(text_of);
         if let Some(update) = update {
             self.local_edits += 1;
             self.pending.push(B64.encode(update));
@@ -177,7 +179,9 @@ impl Editor {
                 }
             },
         };
-        let size = update.as_ref().map_or(0, |u| B64.decode(u).map_or(0, |b| b.len()));
+        let size = update
+            .as_ref()
+            .map_or(0, |u| B64.decode(u).map_or(0, |b| b.len()));
         let vector = self.with_replica(|doc| B64.encode(doc.transact().state_vector().encode_v1()));
         match sync(self.joined.clone(), update, vector).await {
             Ok(missed) => {
@@ -232,7 +236,11 @@ impl Editor {
             }
             Err(error) => {
                 self.room = self.joined.clone();
-                self.problem = Some(if error.is_offline() { "Can't switch rooms offline.".into() } else { error.message });
+                self.problem = Some(if error.is_offline() {
+                    "Can't switch rooms offline.".into()
+                } else {
+                    error.message
+                });
             }
         }
     }
@@ -302,10 +310,20 @@ pub fn diff(old: &str, new: &str) -> Option<(usize, usize, String)> {
     let new: Vec<char> = new.chars().collect();
     let prefix = old.iter().zip(&new).take_while(|(a, b)| a == b).count();
     let rest = old.len().min(new.len()) - prefix;
-    let suffix = old.iter().rev().zip(new.iter().rev()).take(rest).take_while(|(a, b)| a == b).count();
+    let suffix = old
+        .iter()
+        .rev()
+        .zip(new.iter().rev())
+        .take(rest)
+        .take_while(|(a, b)| a == b)
+        .count();
     let removed = old.len() - prefix - suffix;
     let inserted: String = new[prefix..new.len() - suffix].iter().collect();
-    if removed == 0 && inserted.is_empty() { None } else { Some((prefix, removed, inserted)) }
+    if removed == 0 && inserted.is_empty() {
+        None
+    } else {
+        Some((prefix, removed, inserted))
+    }
 }
 
 /// Makes the replica's text `new_text`, and returns the yrs update that does it, if it changed.
@@ -314,7 +332,8 @@ pub fn apply_local(doc: &Doc, new_text: &str) -> Option<Vec<u8>> {
     let old_text = text_of(doc);
     let (at, removed, inserted) = diff(&old_text, new_text)?;
     // The diff counts characters (so it never splits one); the replica counts UTF-16 units.
-    let units = |chars: &mut dyn Iterator<Item = char>| chars.map(|c| c.len_utf16() as u32).sum::<u32>();
+    let units =
+        |chars: &mut dyn Iterator<Item = char>| chars.map(|c| c.len_utf16() as u32).sum::<u32>();
     let at16 = units(&mut old_text.chars().take(at));
     let removed16 = units(&mut old_text.chars().skip(at).take(removed));
     let mut txn = doc.transact_mut();
@@ -333,15 +352,25 @@ pub fn apply_remote(doc: &Doc, update_b64: &str) -> Result<(), String> {
     if update_b64.is_empty() {
         return Ok(());
     }
-    let bytes = B64.decode(update_b64).map_err(|e| format!("not base64: {e}"))?;
+    let bytes = B64
+        .decode(update_b64)
+        .map_err(|e| format!("not base64: {e}"))?;
     let update = Update::decode_v1(&bytes).map_err(|e| format!("not a yrs update: {e}"))?;
-    doc.transact_mut().apply_update(update).map_err(|e| format!("didn't merge: {e}"))
+    doc.transact_mut()
+        .apply_update(update)
+        .map_err(|e| format!("didn't merge: {e}"))
 }
 
 /// Several base64 updates as one.
 pub fn merge_updates(updates: &[String]) -> Result<String, String> {
-    let bytes: Vec<Vec<u8>> = updates.iter().map(|u| B64.decode(u)).collect::<Result<_, _>>().map_err(|e| e.to_string())?;
-    yrs::merge_updates_v1(bytes).map(|merged| B64.encode(merged)).map_err(|e| e.to_string())
+    let bytes: Vec<Vec<u8>> = updates
+        .iter()
+        .map(|u| B64.decode(u))
+        .collect::<Result<_, _>>()
+        .map_err(|e| e.to_string())?;
+    yrs::merge_updates_v1(bytes)
+        .map(|merged| B64.encode(merged))
+        .map_err(|e| e.to_string())
 }
 
 /// Lowercase letters, digits and dashes, up to 24: `lobby` if that leaves nothing.
@@ -354,7 +383,11 @@ pub fn clean_room(room: &str) -> String {
         .filter(|c| c.is_ascii_alphanumeric() || *c == '-')
         .take(24)
         .collect();
-    if room.is_empty() { "lobby".into() } else { room }
+    if room.is_empty() {
+        "lobby".into()
+    } else {
+        room
+    }
 }
 
 /// A client id for a new replica: each must differ from every other in the room.
@@ -362,7 +395,9 @@ fn random_client() -> u64 {
     let mut bytes = [0u8; 4];
     if getrandom::getrandom(&mut bytes).is_err() {
         // No randomness to be had: the clock's nanoseconds will do for a demo.
-        let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.subsec_nanos());
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.subsec_nanos());
         bytes = nanos.to_le_bytes();
     }
     u64::from(u32::from_le_bytes(bytes)).max(1)
@@ -373,13 +408,20 @@ fn random_client() -> u64 {
 /// Merges `update` (if any) into the room's document, passes it on to the room's other pages,
 /// and answers with what the caller's replica (`state_vector`) lacks.
 #[server]
-pub async fn sync(room: String, update: Option<String>, state_vector: String) -> Result<String, ServerError> {
+pub async fn sync(
+    room: String,
+    update: Option<String>,
+    state_vector: String,
+) -> Result<String, ServerError> {
     let room = clean_room(&room);
     if update.as_ref().is_some_and(|u| u.len() > 200_000) {
         return Err(ServerError::new(413, "That update is too big."));
     }
-    let vector = B64.decode(&state_vector).map_err(|_| ServerError::new(422, "The state vector isn't base64."))?;
-    let vector = yrs::StateVector::decode_v1(&vector).map_err(|_| ServerError::new(422, "That isn't a state vector."))?;
+    let vector = B64
+        .decode(&state_vector)
+        .map_err(|_| ServerError::new(422, "The state vector isn't base64."))?;
+    let vector = yrs::StateVector::decode_v1(&vector)
+        .map_err(|_| ServerError::new(422, "That isn't a state vector."))?;
     let missed = server::with_room(&room, |doc| {
         if let Some(update) = &update {
             apply_remote(doc, update).map_err(|e| ServerError::new(422, e))?;
@@ -438,7 +480,13 @@ make different edits in each, and resume: both sets of edits survive the merge.\
         with_room(room, |doc| {
             // One transaction at a time: yrs's locks wait for each other.
             let text = text_of(doc);
-            (B64.encode(doc.transact().encode_state_as_update_v1(&StateVector::default())), text)
+            (
+                B64.encode(
+                    doc.transact()
+                        .encode_state_as_update_v1(&StateVector::default()),
+                ),
+                text,
+            )
         })
     }
 }
@@ -472,7 +520,15 @@ mod tests {
     #[test]
     fn local_edits_become_updates_another_replica_can_merge() {
         let (a, b) = (new_doc(1), new_doc(2));
-        for next in ["hello", "hello world", "héllo world!", "héllo 😀 world!", "héllo 😁 world!", "😁!", ""] {
+        for next in [
+            "hello",
+            "hello world",
+            "héllo world!",
+            "héllo 😀 world!",
+            "héllo 😁 world!",
+            "😁!",
+            "",
+        ] {
             let update = apply_local(&a, next).expect("it changed");
             assert_eq!(text_of(&a), next);
             apply_remote(&b, &B64.encode(update)).unwrap();
@@ -490,10 +546,14 @@ mod tests {
         send(&server, &b);
 
         // Both offline: each keeps its updates as pending, as the component does.
-        let pending_a: Vec<String> =
-            ["The quick brown fox.\n", "The quick brown fox jumps.\n"].iter().map(|t| B64.encode(apply_local(&a, t).unwrap())).collect();
-        let pending_b: Vec<String> =
-            ["A quick fox.\n", "A quick fox.\nThe end.\n"].iter().map(|t| B64.encode(apply_local(&b, t).unwrap())).collect();
+        let pending_a: Vec<String> = ["The quick brown fox.\n", "The quick brown fox jumps.\n"]
+            .iter()
+            .map(|t| B64.encode(apply_local(&a, t).unwrap()))
+            .collect();
+        let pending_b: Vec<String> = ["A quick fox.\n", "A quick fox.\nThe end.\n"]
+            .iter()
+            .map(|t| B64.encode(apply_local(&b, t).unwrap()))
+            .collect();
 
         // Back online, in either order: each sends its merged pending updates, then catches up.
         apply_remote(&server, &merge_updates(&pending_b).unwrap()).unwrap();

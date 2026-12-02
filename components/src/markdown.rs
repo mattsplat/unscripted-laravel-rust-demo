@@ -39,21 +39,33 @@ pub fn render(markdown: &str) -> String
 /// and links and images whose address has a scheme other than http, https or mailto are dropped
 /// (their text is kept), so the result is safe to output with `|safe`.
 pub fn render(markdown: &str) -> String {
-    let options = Options::ENABLE_TABLES | Options::ENABLE_FOOTNOTES | Options::ENABLE_STRIKETHROUGH | Options::ENABLE_TASKLISTS;
+    let options = Options::ENABLE_TABLES
+        | Options::ENABLE_FOOTNOTES
+        | Options::ENABLE_STRIKETHROUGH
+        | Options::ENABLE_TASKLISTS;
     // For each open link or image: whether its tags were dropped. Images can sit inside links.
     let mut dropped: Vec<bool> = Vec::new();
     let events = Parser::new_ext(markdown, options).filter_map(|event| match event {
         Event::Html(text) | Event::InlineHtml(text) => Some(Event::Text(text)),
         // Footnote labels become element ids: prefixed, they can't take the page's own.
-        Event::FootnoteReference(label) => Some(Event::FootnoteReference(format!("fn-{label}").into())),
-        Event::Start(Tag::FootnoteDefinition(label)) => Some(Event::Start(Tag::FootnoteDefinition(format!("fn-{label}").into()))),
-        Event::Start(Tag::Link { ref dest_url, .. }) | Event::Start(Tag::Image { ref dest_url, .. }) => {
+        Event::FootnoteReference(label) => {
+            Some(Event::FootnoteReference(format!("fn-{label}").into()))
+        }
+        Event::Start(Tag::FootnoteDefinition(label)) => Some(Event::Start(
+            Tag::FootnoteDefinition(format!("fn-{label}").into()),
+        )),
+        Event::Start(Tag::Link { ref dest_url, .. })
+        | Event::Start(Tag::Image { ref dest_url, .. }) => {
             let drop = !safe_url(dest_url);
             dropped.push(drop);
             if drop { None } else { Some(event) }
         }
         Event::End(TagEnd::Link) | Event::End(TagEnd::Image) => {
-            if dropped.pop().unwrap_or(false) { None } else { Some(event) }
+            if dropped.pop().unwrap_or(false) {
+                None
+            } else {
+                Some(event)
+            }
         }
         other => Some(other),
     });
@@ -65,7 +77,11 @@ pub fn render(markdown: &str) -> String {
 /// A relative address, an anchor, or http, https or mailto.
 fn safe_url(url: &CowStr) -> bool {
     // Browsers ignore tabs, newlines and leading spaces or control characters in a scheme.
-    let cleaned: String = url.chars().filter(|c| !c.is_whitespace() && !c.is_control()).collect::<String>().to_ascii_lowercase();
+    let cleaned: String = url
+        .chars()
+        .filter(|c| !c.is_whitespace() && !c.is_control())
+        .collect::<String>()
+        .to_ascii_lowercase();
     match cleaned.find([':', '/', '?', '#']) {
         Some(at) if cleaned.as_bytes()[at] == b':' => {
             matches!(&cleaned[..at], "http" | "https" | "mailto")
@@ -86,13 +102,27 @@ pub fn fingerprint(text: &str) -> String {
 
 /// How long a render took, readably.
 fn took(micros: u128) -> String {
-    if micros < 1000 { format!("{micros} µs") } else { format!("{:.1} ms", micros as f64 / 1000.0) }
+    if micros < 1000 {
+        format!("{micros} µs")
+    } else {
+        format!("{:.1} ms", micros as f64 / 1000.0)
+    }
 }
 
 /// Where two renders first differ, for when they don't match.
 fn difference(ours: &str, theirs: &str) -> String {
-    let at = ours.bytes().zip(theirs.bytes()).position(|(a, b)| a != b).unwrap_or(ours.len().min(theirs.len()));
-    let near = |s: &str| s.get(at..).unwrap_or("").chars().take(40).collect::<String>();
+    let at = ours
+        .bytes()
+        .zip(theirs.bytes())
+        .position(|(a, b)| a != b)
+        .unwrap_or(ours.len().min(theirs.len()));
+    let near = |s: &str| {
+        s.get(at..)
+            .unwrap_or("")
+            .chars()
+            .take(40)
+            .collect::<String>()
+    };
     format!(
         "Server render differs at byte {at}: the preview has {} bytes, the server {}. Preview: “{}” · server: “{}”",
         ours.len(),
@@ -178,7 +208,11 @@ impl Markdown {
             Ok(page) => {
                 if page.html == self.preview {
                     self.matched = true;
-                    self.verdict = Some(format!("Server render matches ✓ ({} bytes, fnv-1a {})", page.html.len(), page.hash));
+                    self.verdict = Some(format!(
+                        "Server render matches ✓ ({} bytes, fnv-1a {})",
+                        page.html.len(),
+                        page.hash
+                    ));
                 } else {
                     self.matched = false;
                     self.verdict = Some(difference(&self.preview, &page.html));
@@ -206,7 +240,9 @@ impl Markdown {
                 self.notice = None;
                 self.show(page);
             }
-            Err(error) if error.is_offline() => self.notice = Some("You're offline: published pages come from the server.".into()),
+            Err(error) if error.is_offline() => {
+                self.notice = Some("You're offline: published pages come from the server.".into())
+            }
             Err(error) => self.notice = Some(error.message),
         }
     }
@@ -256,7 +292,12 @@ impl Markdown {
         let started = std::time::Instant::now();
         self.preview = render(&self.source);
         self.render_time = took(started.elapsed().as_micros());
-        self.rendered_by = if cfg!(target_arch = "wasm32") { "in this browser" } else { "on the server, for the first page" }.into();
+        self.rendered_by = if cfg!(target_arch = "wasm32") {
+            "in this browser"
+        } else {
+            "on the server, for the first page"
+        }
+        .into();
         self.preview_bytes = self.preview.len();
         self.preview_hash = fingerprint(&self.preview);
     }
@@ -266,8 +307,15 @@ impl Markdown {
         let ours = render(&page.source);
         self.viewing_ok = ours == page.html;
         self.viewing_check = Some(if self.viewing_ok {
-            let side = if cfg!(target_arch = "wasm32") { "This browser" } else { "The server's page render" };
-            format!("{side} renders its source to the same {} bytes ✓", ours.len())
+            let side = if cfg!(target_arch = "wasm32") {
+                "This browser"
+            } else {
+                "The server's page render"
+            };
+            format!(
+                "{side} renders its source to the same {} bytes ✓",
+                ours.len()
+            )
         } else {
             difference(&ours, &page.html)
         });
@@ -298,7 +346,8 @@ pub async fn publish(source: String) -> Result<Page, ServerError> {
 
 #[server]
 pub async fn published(id: u64) -> Result<Page, ServerError> {
-    server::page(id).ok_or_else(|| ServerError::new(404, format!("There's no published page {id}.")))
+    server::page(id)
+        .ok_or_else(|| ServerError::new(404, format!("There's no published page {id}.")))
 }
 
 #[server]
@@ -323,7 +372,14 @@ mod server {
     pub fn keep(title: String, source: String, html: String) -> Page {
         let mut pages = PAGES.lock().unwrap();
         pages.0 += 1;
-        let page = Page { id: pages.0, title, bytes: html.len(), hash: fingerprint(&html), source, html };
+        let page = Page {
+            id: pages.0,
+            title,
+            bytes: html.len(),
+            hash: fingerprint(&html),
+            source,
+            html,
+        };
         pages.1.insert(0, page.clone());
         pages.1.truncate(MAX_PAGES);
         page
@@ -331,9 +387,17 @@ mod server {
 
     /// The first heading's text, or the first line's.
     pub fn title_of(source: &str) -> String {
-        let line = source.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or("");
+        let line = source
+            .lines()
+            .map(str::trim)
+            .find(|l| !l.is_empty())
+            .unwrap_or("");
         let title = line.trim_start_matches('#').trim();
-        if title.is_empty() { "Untitled".into() } else { title.chars().take(60).collect() }
+        if title.is_empty() {
+            "Untitled".into()
+        } else {
+            title.chars().take(60).collect()
+        }
     }
 
     pub fn page(id: u64) -> Option<Page> {
@@ -341,7 +405,18 @@ mod server {
     }
 
     pub fn listed() -> Vec<Listed> {
-        PAGES.lock().unwrap().1.iter().map(|p| Listed { id: p.id, title: p.title.clone(), bytes: p.html.len(), hash: p.hash.clone() }).collect()
+        PAGES
+            .lock()
+            .unwrap()
+            .1
+            .iter()
+            .map(|p| Listed {
+                id: p.id,
+                title: p.title.clone(),
+                bytes: p.html.len(),
+                hash: p.hash.clone(),
+            })
+            .collect()
     }
 }
 
@@ -359,7 +434,13 @@ mod tests {
 
     #[test]
     fn javascript_links_are_dropped_and_text_kept() {
-        for url in ["javascript:alert(1)", "JavaScript:alert(1)", "java\tscript:alert(1)", "data:text/html,x", "vbscript:x"] {
+        for url in [
+            "javascript:alert(1)",
+            "JavaScript:alert(1)",
+            "java\tscript:alert(1)",
+            "data:text/html,x",
+            "vbscript:x",
+        ] {
             let out = render(&format!("[click]({url}) and ![pic]({url})"));
             assert!(!out.contains("<a"), "{url}: {out}");
             assert!(!out.contains("<img"), "{url}: {out}");
@@ -371,7 +452,9 @@ mod tests {
 
     #[test]
     fn ordinary_links_stay() {
-        let out = render("[a](https://example.com) [b](/docs?x=1) [c](#top) [d](mailto:a@b.c) [e](page:2)");
+        let out = render(
+            "[a](https://example.com) [b](/docs?x=1) [c](#top) [d](mailto:a@b.c) [e](page:2)",
+        );
         assert!(out.contains(r#"href="https://example.com""#), "{out}");
         assert!(out.contains(r#"href="/docs?x=1""#), "{out}");
         assert!(out.contains(r##"href="#top""##), "{out}");
@@ -389,7 +472,13 @@ mod tests {
     #[test]
     fn sample_uses_the_features() {
         let out = render(SAMPLE);
-        for needle in ["<table>", "<del>", r#"type="checkbox""#, "footnote-definition", "<pre><code class=\"language-rust\">"] {
+        for needle in [
+            "<table>",
+            "<del>",
+            r#"type="checkbox""#,
+            "footnote-definition",
+            "<pre><code class=\"language-rust\">",
+        ] {
             assert!(out.contains(needle), "{needle}: {out}");
         }
         assert!(!out.contains("<script"));
@@ -399,7 +488,10 @@ mod tests {
     #[test]
     fn footnote_ids_are_prefixed() {
         let out = render("See[^md-editor].\n\n[^md-editor]: Note.");
-        assert!(out.contains(r#"id="fn-md-editor""#) && out.contains(r##"href="#fn-md-editor""##), "{out}");
+        assert!(
+            out.contains(r#"id="fn-md-editor""#) && out.contains(r##"href="#fn-md-editor""##),
+            "{out}"
+        );
         assert!(!out.contains(r#"id="md-editor""#), "{out}");
     }
 
