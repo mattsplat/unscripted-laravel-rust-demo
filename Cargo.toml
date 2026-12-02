@@ -6,9 +6,20 @@ members = ["app", "components"]
 exclude = ["outpost"]
 resolver = "3"
 
+# Both crates take unscripted-ui from here, so they're on the same commit. It isn't on crates.io
+# yet: this is a commit on its master branch.
+[workspace.dependencies]
+unscripted-ui = { git = "https://github.com/mattsplat/unscripted-ui-rust", rev = "703a995334b855d2907c9adfe1cabef2ec7627e1" }
+
 [profile.release]
 opt-level = "z"
 lto = true
 codegen-units = 1
 panic = "abort"
 strip = true
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false

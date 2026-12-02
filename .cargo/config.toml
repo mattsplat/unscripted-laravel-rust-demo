@@ -1,0 +1,5 @@
+[build]
+# Laravel for Rust's shared build cache: compiled dependencies live in ~/.cargo/build/laravel-rust
+# for every Laravel app on this machine. `cargo clean` alone empties it for all of them; use
+# `cargo clean --workspace` for just this project.
+build-dir = "{cargo-cache-home}/build/laravel-rust"

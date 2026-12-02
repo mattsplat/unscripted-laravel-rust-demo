@@ -3770,6 +3770,7 @@ dependencies = [
 [[package]]
 name = "unscripted-ui"
 version = "0.1.0"
+source = "git+https://github.com/mattsplat/unscripted-ui-rust?rev=703a995334b855d2907c9adfe1cabef2ec7627e1#703a995334b855d2907c9adfe1cabef2ec7627e1"
 dependencies = [
  "axum",
  "form_urlencoded",
@@ -3787,6 +3788,7 @@ dependencies = [
 [[package]]
 name = "unscripted-ui-macros"
 version = "0.1.0"
+source = "git+https://github.com/mattsplat/unscripted-ui-rust?rev=703a995334b855d2907c9adfe1cabef2ec7627e1#703a995334b855d2907c9adfe1cabef2ec7627e1"
 dependencies = [
  "proc-macro2",
  "quote",
