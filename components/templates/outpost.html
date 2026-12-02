@@ -1,0 +1,77 @@
+{% set classes = ["raiders", "guards"] %}{% set labels = ["Raiders", "Guards"] %}{% set levels = ["Off", "Easy", "Normal", "Hard"] %}
+{% macro bots() %}
+<div class="bots">
+    <span>Bots</span>
+    {% for label in levels %}<button type="button" u-on:click="bots({{ loop.index0 }})" class="{{ "picked" if loop.index0 == level }}">{{ label }}</button>{% endfor %}
+    <small>For everyone in the match</small>
+</div>
+{% endmacro %}
+<div class="hud" u-init="sync" u-poll.1s="tick">
+    <div class="score">
+        <span class="t-raiders">{{ score[0] }}</span>
+        <span class="teams">Raiders <i>vs</i> Guards</span>
+        <span class="t-guards">{{ score[1] }}</span>
+    </div>
+
+    <ul class="feed">
+        {% for kill in feed %}
+            <li u-key="{{ kill.n }}">
+                <span class="t-{{ classes[kill.killer.team] }}">{{ kill.killer.name }}</span>
+                <span class="{{ kill.gun }}"></span>
+                {% if kill.head %}<span class="head">◎</span>{% endif %}
+                <span class="t-{{ classes[kill.victim.team] }}">{{ kill.victim.name }}</span>
+            </li>
+        {% endfor %}
+    </ul>
+
+    {% if status == "closed" %}
+        <div class="join">
+            <h1>OUTPOST</h1>
+            <p class="error">Can't reach the game server. Start it (see the README), then reload.</p>
+        </div>
+    {% elif me is none %}
+        <div class="join">
+            <h1>OUTPOST</h1>
+            <p>Team deathmatch. You'll join the smaller side.</p>
+            <form u-on:submit.prevent="join">
+                <input u-model="name" placeholder="Callsign" maxlength="16" autocomplete="off" autofocus>
+                <button>Deploy</button>
+            </form>
+            {% if error %}<p class="error">{{ error }}</p>{% endif %}
+            {{ bots() }}
+        </div>
+    {% else %}
+        {% set mine = players | selectattr("id", "eq", me.id) | first %}
+        <div class="vitals {{ "low" if hp <= 25 }}">
+            <span class="plus">✚</span><b>{{ hp }}</b>
+            <span class="you t-{{ classes[me.team] }}">{{ mine.name if mine else name }} · {{ labels[me.team] }}</span>
+        </div>
+        {% if not alive %}
+            <div class="dead">You were killed. Back in a moment…</div>
+        {% elif shield > 0 %}
+            <div class="looking" u-key="look-{{ shield }}">Look around · <b>{{ shield }}</b><small>Unseen. You can't move or shoot yet.</small></div>
+        {% endif %}
+        {% if paused %}
+            <div class="paused">
+                <p>Paused · click to play</p>
+                {{ bots() }}
+            </div>
+        {% endif %}
+        {% if hurts > 0 %}<div class="hurt" u-key="hurt-{{ hurts }}"></div>{% endif %}
+    {% endif %}
+
+    {% if scores %}
+        <div class="board">
+            {% for team in [0, 1] %}
+                <table class="t-{{ classes[team] }}">
+                    <tr><th>{{ labels[team] }}</th><th>{{ score[team] }}</th><th>K</th><th>D</th></tr>
+                    {% for p in teams[team] %}
+                        <tr u-key="p{{ p.id }}" class="{{ "me" if me and p.id == me.id }} {{ "down" if not p.alive }}">
+                            <td colspan="2">{{ p.name }}</td><td>{{ p.kills }}</td><td>{{ p.deaths }}</td>
+                        </tr>
+                    {% endfor %}
+                </table>
+            {% endfor %}
+        </div>
+    {% endif %}
+</div>

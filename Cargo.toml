@@ -1,0 +1,14 @@
+# The Unscripted demo on Laravel for Rust. `components` is compiled twice: to wasm for the
+# browser (the HUD runs there) and natively for `app`. `outpost/` is the game and its game
+# server, each built on its own: see README.md.
+[workspace]
+members = ["app", "components"]
+exclude = ["outpost"]
+resolver = "3"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
