@@ -1,10 +1,109 @@
 <!DOCTYPE html>
 <html lang="en">
-<head><meta charset="utf-8"><title>Unscripted on Laravel for Rust</title>
-<style>body { font: 16px/1.6 system-ui, sans-serif; max-width: 34rem; margin: 3rem auto; padding: 0 1rem; } a { color: #e5533d; }</style></head>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Unscripted on Laravel for Rust</title>
+    <style>
+        :root { --ink: #1f2328; --muted: #6b7280; --line: #e5e7eb; --accent: #e5533d; --soft: #fdf2f0; }
+        * { box-sizing: border-box; }
+        body { font: 15px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: #f7f7f8; margin: 0; }
+        main { max-width: 68rem; margin: 0 auto; padding: 3rem 1.2rem 4rem; }
+        h1 { font-size: 2rem; letter-spacing: -.02em; margin: 0 0 .4rem; }
+        .lede { color: var(--muted); max-width: 46rem; margin: 0 0 2.2rem; font-size: 1.05rem; }
+        .lede a { color: var(--accent); }
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr)); gap: 1rem; }
+        .demo { display: flex; flex-direction: column; gap: .5rem; background: #fff; border: 1px solid var(--line); border-radius: 14px;
+            padding: 1.1rem 1.2rem 1.2rem; text-decoration: none; color: inherit; transition: border-color .15s, transform .15s, box-shadow .15s; }
+        .demo:hover { border-color: var(--accent); transform: translateY(-2px); box-shadow: 0 6px 18px rgba(0,0,0,.06); }
+        .demo .icon { font-size: 1.6rem; line-height: 1; }
+        .demo h2 { font-size: 1.1rem; margin: .2rem 0 0; }
+        .demo p { margin: 0; color: #374151; }
+        .demo .why { font-size: .88rem; color: var(--muted); border-top: 1px dashed var(--line); padding-top: .55rem; margin-top: auto; }
+        .demo .why b { color: var(--accent); font-weight: 600; }
+        .tags { display: flex; gap: .3rem; flex-wrap: wrap; }
+        .tags span { font: 600 .68rem ui-monospace, Menlo, monospace; color: var(--accent); background: var(--soft); border-radius: 999px; padding: .1rem .5rem; }
+        .demo.featured { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 1.4rem; background: #111317; color: #f3f4f6; border-color: #111317; }
+        .demo.featured p { color: #d1d5db; }
+        .demo.featured .why { border: 0; color: #9ca3af; margin: 0; padding: 0; }
+        .demo.featured .icon { font-size: 2.6rem; }
+        footer { margin-top: 2.5rem; color: var(--muted); font-size: .9rem; }
+        footer a { color: var(--accent); }
+    </style>
+</head>
 <body>
+<main>
     <h1>Unscripted on Laravel for Rust</h1>
-    <p>Components written in Rust that run in the browser, with <a href="https://github.com/mattsplat/unscripted-ui-rust">unscripted-ui</a>.</p>
-    <ul><li><a href="/outpost">Outpost</a>: a team shooter. The game is Rust and WebGL; its HUD is an unscripted-ui component.</li></ul>
+    <p class="lede">
+        Components written in Rust, compiled to WebAssembly, running in your browser, with
+        <a href="https://github.com/mattsplat/unscripted-ui-rust">unscripted-ui</a>. The same code runs on the
+        server, the page keeps working offline, and one socket carries calls up and pushes down. Each demo below
+        does something that's hard to do another way.
+    </p>
+
+    <div class="grid">
+        <a class="demo featured" href="/outpost">
+            <span class="icon">🎯</span>
+            <div>
+                <h2>Outpost</h2>
+                <p>A team shooter. The game is Rust and WebGL; its HUD is an unscripted-ui component that keeps up with it, in the browser.</p>
+                <p class="why"><b>Hard elsewhere:</b> a server-rendered HUD would lag a round trip behind every hit.</p>
+            </div>
+        </a>
+
+        <a class="demo" href="/editor">
+            <span class="icon">✍️</span>
+            <h2>Collaborative editor</h2>
+            <p>One document, edited in several tabs at once. Go offline, keep typing, and it merges when you're back.</p>
+            <div class="tags"><span>yrs CRDT</span><span>socket</span><span>offline</span></div>
+            <p class="why"><b>Hard elsewhere:</b> offline merging needs the same merge code in the browser and on the server. Here it's one crate in both.</p>
+        </a>
+
+        <a class="demo" href="/signup">
+            <span class="icon">✅</span>
+            <h2>One validator, two places</h2>
+            <p>A signup form checked as you type and again on the server, by the same Rust function, with the same messages.</p>
+            <div class="tags"><span>shared code</span><span>#[server]</span></div>
+            <p class="why"><b>Hard elsewhere:</b> browser rules and server rules are usually written twice, and drift apart.</p>
+        </a>
+
+        <a class="demo" href="/markdown">
+            <span class="icon">📝</span>
+            <h2>Markdown editor</h2>
+            <p>A live preview rendered in the browser, and proof it's byte-for-byte what the server renders when you publish.</p>
+            <div class="tags"><span>pulldown-cmark</span><span>offline</span></div>
+            <p class="why"><b>Hard elsewhere:</b> JS and server Markdown renderers disagree on edge cases; here there's only one.</p>
+        </a>
+
+        <a class="demo" href="/image">
+            <span class="icon">🖼️</span>
+            <h2>Image editing before upload</h2>
+            <p>Resize, crop, rotate and filter a photo in the browser, then upload only the small result.</p>
+            <div class="tags"><span>image crate</span><span>offline</span></div>
+            <p class="why"><b>Hard elsewhere:</b> a phone on a bad connection uploads megabytes, or you hand-write image code on a canvas.</p>
+        </a>
+
+        <a class="demo" href="/secret-chat">
+            <span class="icon">🔐</span>
+            <h2>End-to-end encrypted chat</h2>
+            <p>Keys are made and kept in your browser; the server only relays ciphertext, and the page shows you what it sees.</p>
+            <div class="tags"><span>crypto_box</span><span>socket</span></div>
+            <p class="why"><b>Hard elsewhere:</b> in a server-rendered app, the server sees every message.</p>
+        </a>
+
+        <a class="demo" href="/data">
+            <span class="icon">📊</span>
+            <h2>Data lab</h2>
+            <p>Search, sort and group 100,000 rows instantly, or drop in a CSV that never leaves your machine.</p>
+            <div class="tags"><span>100k rows</span><span>local files</span><span>offline</span></div>
+            <p class="why"><b>Hard elsewhere:</b> server-driven UIs round-trip every keystroke, and your file gets uploaded.</p>
+        </a>
+    </div>
+
+    <footer>
+        Source: <a href="https://github.com/mattsplat/unscripted-laravel-rust-demo">unscripted-laravel-rust-demo</a>.
+        The PHP version is <a href="https://github.com/mattsplat/unscripted-laravel-demo">unscripted-laravel-demo</a>.
+    </footer>
+</main>
 </body>
 </html>

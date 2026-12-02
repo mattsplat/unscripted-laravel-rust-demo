@@ -1,0 +1,57 @@
+{% extends "layouts.demo" %}
+
+{% block title %}One validator, two places{% endblock %}
+{% block heading %}One validator, two places{% endblock %}
+{% block summary %}The same Rust rules check the form as you type and on the server.{% endblock %}
+
+{% block style %}
+    .intro { margin: 0 0 1rem; color: var(--muted); max-width: 46rem; }
+    .intro code { background: #fff; border: 1px solid var(--line); border-radius: 5px; padding: 0 .3rem; color: var(--ink); }
+    .signup { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
+    .signup .form { grid-row: span 2; }
+    .signup .welcome, .signup .compare { margin: 0; }
+    @media (max-width: 52rem) { .signup { grid-template-columns: minmax(0, 1fr); } .signup .form { grid-row: auto; } }
+    .row { display: flex; flex-direction: column; gap: .25rem; margin: 0 0 .8rem; }
+    .row label { font-weight: 600; font-size: .9rem; }
+    .row label small { font-weight: 400; }
+    .row input:not([type=checkbox]) { width: 100%; }
+    .row.narrow input { max-width: 7rem; }
+    .row.bad input:not([type=checkbox]) { border-color: #c62828; }
+    .pair { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
+    @media (max-width: 30rem) { .pair { grid-template-columns: 1fr; } }
+    .check { display: flex; gap: .5rem; align-items: center; font-weight: 400 !important; }
+    .msg { margin: 0; font-size: .85rem; color: #c62828; }
+    .tag { display: inline-block; font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; padding: 0 .35rem; border-radius: 4px; vertical-align: 1px; }
+    .from-browser .tag, .tag.browser { background: #eef2ff; color: #3730a3; }
+    .from-server .tag, .tag.server { background: var(--soft); color: var(--accent); }
+    .submit { display: flex; flex-wrap: wrap; gap: .7rem; align-items: center; margin: 1rem 0 .8rem; padding-top: .8rem; border-top: 1px solid var(--line); }
+    .submit .live { font-size: .9rem; }
+    button.link { border: 0; background: none; color: var(--muted); text-decoration: underline; padding: 0; margin-left: auto; }
+    .skip { display: flex; gap: .6rem; align-items: flex-start; padding: .6rem .7rem; border: 1px dashed #d1d5db; border-radius: 8px; cursor: pointer; }
+    .skip input { margin-top: .25rem; }
+    .skip.on { border-style: solid; border-color: var(--accent); background: var(--soft); }
+    .compare h2 { font-size: 1rem; margin: 0 0 .6rem; }
+    .sides { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; }
+    @media (max-width: 30rem) { .sides { grid-template-columns: 1fr; } }
+    .side { border: 1px solid var(--line); border-radius: 8px; padding: .6rem .7rem; font-size: .88rem; }
+    .side h3 { font-size: .8rem; text-transform: uppercase; letter-spacing: .05em; margin: 0 0 .3rem; color: var(--muted); }
+    .side .verdict { margin: 0 0 .3rem; }
+    .side ul { margin: 0; padding-left: 1.1rem; }
+    .side li { margin: .15rem 0; }
+    .state-ok { border-color: #a7d7b5; background: #f0faf3; }
+    .state-errors { border-color: #f1b5ad; background: #fff6f5; }
+    .state-skipped, .state-not-asked { background: #fafafa; }
+    .state-offline, .state-failed { border-color: var(--accent); }
+    .agree { margin: .7rem 0 0; font-size: .9rem; }
+{% endblock %}
+
+{% block content %}
+    <p class="intro">
+        Every message here comes from one plain Rust function, <code>check(&amp;SignupForm)</code>.
+        The browser runs it, compiled to WebAssembly, on every keystroke, so it works offline too.
+        On submit, the server runs <b>the same function</b> before saving, plus the one rule only it can
+        know: whether the username is taken (try <code>matt</code> or <code>ferris</code>).
+        Tick <b>Skip the browser check</b> to send bad input anyway and compare.
+    </p>
+    {{ slot }}
+{% endblock %}

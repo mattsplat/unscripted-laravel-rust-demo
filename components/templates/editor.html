@@ -1,0 +1,51 @@
+<section class="editor">
+    <div class="card editor-bar">
+        <label class="room">Room
+            <input u-model.lazy="room" value="{{ room }}" autocomplete="off" spellcheck="false" maxlength="24" size="12">
+        </label>
+        <span class="badge badge-{{ status }}">
+            {% if status == "live" %}● live{% elif status == "paused" %}❚❚ paused{% else %}○ offline{% endif %}
+        </span>
+        <span class="muted">
+            {% if pending %}<strong>{{ pending|length }}</strong> edit{{ "s" if pending|length != 1 }} waiting to sync{% else %}all edits synced{% endif %}
+            · {{ local_edits }} yours · {{ remote_edits }} merged from others
+        </span>
+        <button u-on:click="toggle_pause" class="{{ 'primary' if paused }}">
+            {% if paused %}Resume sync{% else %}Pause sync{% endif %}
+        </button>
+        <span u-loading.delay="toggle_pause" class="muted">Merging…</span>
+    </div>
+
+    <textarea class="doc" u-model="text" data-editor-text autocomplete="off" spellcheck="false"
+              maxlength="10000" rows="16" placeholder="Start typing: every tab in room “{{ joined }}” sees it.">{{ text }}</textarea>
+
+    {% if problem %}<p class="error">{{ problem }}</p>{% endif %}
+
+    <div class="editor-notes">
+        <div class="card">
+            <h3>What's happening</h3>
+            {% if status == "live" %}
+                <p>Each change you make becomes a small CRDT update, merged into this tab's copy of the
+                document at once, then sent to the server, which merges it into its copy and pushes it to
+                every other tab in “{{ joined }}”.</p>
+            {% elif status == "paused" %}
+                <p>Sync is paused, as if this tab were offline. Your edits are merged into this tab's copy
+                and wait here ({{ pending|length }} so far); edits from other tabs wait on the server.
+                Resume and both sides merge: nothing either side typed is lost.</p>
+            {% else %}
+                <p>The server can't be reached. Keep typing: your edits are kept in this tab
+                ({{ pending|length }} so far) and merged with everyone else's when the connection is back.</p>
+            {% endif %}
+            <p class="muted">The merge is <code>yrs</code>, a Rust CRDT: the same code runs here in
+            WebAssembly and on the server.</p>
+        </div>
+        <div class="card">
+            <h3>Activity</h3>
+            {% if log %}
+                <ul class="log">{% for line in log %}<li>{{ line }}</li>{% endfor %}</ul>
+            {% else %}
+                <p class="muted">Try it: open this page in a second tab, pause sync in both, edit both, then resume.</p>
+            {% endif %}
+        </div>
+    </div>
+</section>

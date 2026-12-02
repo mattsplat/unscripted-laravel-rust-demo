@@ -1,0 +1,87 @@
+<section class="image-editor">
+    {% if problem %}<p class="error card">{{ problem }}</p>{% endif %}
+
+    {% if original is none %}
+        <div class="card empty">
+            <p>Pick a photo above. It's edited here, in your browser, with Rust's <code>image</code> crate compiled to WebAssembly: nothing is sent until you upload, and then only the result.</p>
+        </div>
+    {% else %}
+        <div class="editor-grid">
+            <div class="card controls">
+                <h2>{{ name }}</h2>
+
+                <label>Max width <b>{{ settings.max_width }} px</b>
+                    <input type="range" min="160" max="2560" step="40" u-model.lazy.number="settings.max_width">
+                </label>
+
+                <label>Crop
+                    <select u-model="settings.crop">
+                        <option value="none">None</option>
+                        <option value="square">Square</option>
+                        <option value="16:9">16:9</option>
+                        <option value="4:3">4:3</option>
+                    </select>
+                </label>
+
+                <div class="row">
+                    <span>Rotate <b>{{ settings.rotate }}°</b></span>
+                    <button type="button" u-on:click="rotate_left" title="Rotate left">↺</button>
+                    <button type="button" u-on:click="rotate_right" title="Rotate right">↻</button>
+                </div>
+
+                <label class="check"><input type="checkbox" u-model="settings.grayscale"> Grayscale</label>
+
+                <label>Brightness <b>{{ settings.brightness }}</b>
+                    <input type="range" min="-100" max="100" step="5" u-model.lazy.number="settings.brightness">
+                </label>
+                <label>Contrast <b>{{ settings.contrast }}</b>
+                    <input type="range" min="-100" max="100" step="5" u-model.lazy.number="settings.contrast">
+                </label>
+                <label>Blur <b>{{ settings.blur if settings.blur else "off" }}</b>
+                    <input type="range" min="0" max="5" step="1" u-model.lazy.number="settings.blur">
+                </label>
+                <label>JPEG quality <b>{{ settings.quality }}</b>
+                    <input type="range" min="30" max="95" step="5" u-model.lazy.number="settings.quality">
+                </label>
+
+                <button type="button" u-on:click="reset">Reset</button>
+            </div>
+
+            <div class="card result">
+                <div class="previews">
+                    <figure>
+                        <img src="{{ before }}" alt="The original">
+                        <figcaption>Original · {{ original.width }} × {{ original.height }} · <b>{{ original.size }}</b></figcaption>
+                    </figure>
+                    <figure class="after {{ "stale" if processing }}">
+                        {% if after %}<img src="{{ after }}" alt="The result">{% endif %}
+                        <figcaption>
+                            {% if output %}Result · {{ output.width }} × {{ output.height }} · <b>{{ output.size }}</b>{% endif %}
+                        </figcaption>
+                    </figure>
+                </div>
+
+                <p class="stats">
+                    {% if processing %}
+                        <span class="busy">Processing…</span>
+                    {% elif output %}
+                        {% if saved_percent > 0 %}<b class="ok">{{ saved_percent }}% smaller</b>{% else %}<b>{{ -saved_percent }}% larger</b>{% endif %}
+                        <span class="muted">· made in {{ process_ms }} ms in your browser (decoded in {{ decode_ms }} ms)</span>
+                    {% endif %}
+                </p>
+
+                <div class="upload">
+                    <button type="button" class="primary" u-on:click="upload" {{ "disabled" if processing or not output }}>
+                        Upload {{ output.size if output }}
+                    </button>
+                    <span u-loading="upload" class="busy">Uploading…</span>
+                    {% if uploaded %}
+                        <p class="ok">Uploaded {{ uploaded.size }} instead of {{ uploaded.instead_of_size }}. The server checked it: a {{ uploaded.width }} × {{ uploaded.height }} image (#{{ uploaded.id }}).</p>
+                    {% endif %}
+                    {% if offline_note %}<p class="warn">{{ offline_note }}</p>{% endif %}
+                    {% if error("upload") %}<p class="error">{{ error("upload") }}</p>{% endif %}
+                </div>
+            </div>
+        </div>
+    {% endif %}
+</section>

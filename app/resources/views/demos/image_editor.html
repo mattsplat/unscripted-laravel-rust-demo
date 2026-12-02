@@ -1,0 +1,85 @@
+{% extends "layouts.demo" %}
+
+{% block title %}Image editing before upload{% endblock %}
+{% block heading %}Image editing before upload{% endblock %}
+{% block summary %}Crop, resize and filter in the browser; upload only the result.{% endblock %}
+
+{% block style %}
+    .picker { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; border: 2px dashed var(--line); transition: border-color .15s, background .15s; }
+    .picker.over { border-color: var(--accent); background: var(--soft); }
+    .picker p { margin: 0; }
+    .image-editor .empty p { margin: 0; color: var(--muted); }
+    .editor-grid { display: grid; grid-template-columns: 17rem 1fr; gap: 1rem; align-items: start; }
+    @media (max-width: 760px) { .editor-grid { grid-template-columns: 1fr; } }
+    .editor-grid > .card { margin: 0; }
+    .controls h2 { font-size: 1rem; margin: 0 0 .8rem; overflow-wrap: anywhere; }
+    .controls label { display: block; margin: 0 0 .75rem; font-size: .9rem; }
+    .controls label b, .controls .row b { font-weight: 600; float: right; }
+    .controls .row b { float: none; }
+    .controls input[type=range], .controls select { display: block; width: 100%; margin-top: .25rem; }
+    .controls .check { display: flex; gap: .5rem; align-items: center; }
+    .controls .row { display: flex; gap: .5rem; align-items: center; margin: 0 0 .75rem; font-size: .9rem; }
+    .controls .row span { flex: 1; }
+    .previews { display: grid; grid-template-columns: 1fr 2fr; gap: 1rem; align-items: start; }
+    @media (max-width: 520px) { .previews { grid-template-columns: 1fr; } }
+    .previews figure { margin: 0; }
+    .previews img { display: block; max-width: 100%; height: auto; border-radius: 8px; border: 1px solid var(--line); background: #eee; }
+    .previews figcaption { font-size: .85rem; color: var(--muted); margin-top: .35rem; }
+    .previews .after.stale img { opacity: .5; }
+    .stats { min-height: 1.5rem; }
+    .busy { color: var(--accent); }
+    .upload p { margin: .6rem 0 0; }
+    .upload button[disabled] { opacity: .5; cursor: default; }
+    .warn { color: #9a6700; }
+{% endblock %}
+
+{% block content %}
+    <div class="card picker" id="picker">
+        <input type="file" id="photo" accept="image/*">
+        <p class="muted" id="pick-status">or drop a photo here (JPEG or PNG, up to 8 MB).</p>
+    </div>
+    {{ slot }}
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+    // The page reads the file; the component (Rust, in the browser) does the rest. Every step that
+    // takes a while waits a frame first, so what the page says has been painted before the wasm,
+    // which shares this thread, gets busy.
+    const MAX = 8 * 1024 * 1024;
+    const picker = document.getElementById('picker');
+    const input = document.getElementById('photo');
+    const status = document.getElementById('pick-status');
+    const hint = status.textContent;
+    const afterPaint = (fn) => requestAnimationFrame(() => setTimeout(fn, 0));
+    const send = (name, payload) => window.Unscripted ? Unscripted.dispatch(name, payload) : setTimeout(() => send(name, payload), 100);
+    const say = (text, error = false) => { status.textContent = text; status.className = error ? 'error' : 'muted'; };
+
+    function pick(file) {
+        if (!file) return;
+        if (!file.type.startsWith('image/')) return say(`${file.name} isn't an image.`, true);
+        if (file.size > MAX) return say(`${file.name} is ${(file.size / 1048576).toFixed(1)} MB: pick one under 8 MB.`, true);
+        say(`Reading ${file.name}…`);
+        const reader = new FileReader();
+        reader.onerror = () => say(`Couldn't read ${file.name}.`, true);
+        reader.onload = () => {
+            say(`Decoding ${file.name} in your browser…`);
+            const data = String(reader.result).split(',')[1] ?? '';
+            afterPaint(() => send('image-picked', { name: file.name, data }));
+        };
+        reader.readAsDataURL(file);
+    }
+
+    input.addEventListener('change', () => { pick(input.files[0]); input.value = ''; });
+    picker.addEventListener('dragover', (e) => { e.preventDefault(); picker.classList.add('over'); });
+    picker.addEventListener('dragleave', () => picker.classList.remove('over'));
+    picker.addEventListener('drop', (e) => { e.preventDefault(); picker.classList.remove('over'); pick(e.dataTransfer.files[0]); });
+
+    // The component has the photo (or said why not, in its own error).
+    window.addEventListener('image-editor:done', () => say(hint));
+    // A setting changed: the component shows "Processing…", and does the work after this paints.
+    window.addEventListener('image-editor:process', () => afterPaint(() => send('image-editor:run')));
+})();
+</script>
+{% endblock %}

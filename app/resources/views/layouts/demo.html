@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Demo{% endblock %} · Unscripted on Laravel for Rust</title>
+    <style>
+        :root { --ink: #1f2328; --muted: #6b7280; --line: #e5e7eb; --accent: #e5533d; --soft: #fdf2f0; --ok: #1a7f37; }
+        * { box-sizing: border-box; }
+        body { font: 15px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: #f7f7f8; margin: 0; }
+        header.demo { display: flex; align-items: baseline; gap: 1rem; padding: .8rem 1.2rem; border-bottom: 1px solid var(--line); background: #fff; }
+        header.demo a { color: var(--accent); text-decoration: none; }
+        header.demo h1 { font-size: 1.05rem; margin: 0; }
+        header.demo p { margin: 0; color: var(--muted); font-size: .9rem; }
+        main { max-width: 64rem; margin: 1.5rem auto; padding: 0 1.2rem; }
+        .card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 1rem 1.2rem; margin: 0 0 1rem; }
+        button { font: inherit; padding: .4rem .85rem; border-radius: 8px; border: 1px solid #d1d5db; background: #fff; cursor: pointer; }
+        button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+        input, textarea, select { font: inherit; padding: .45rem .6rem; border: 1px solid #d1d5db; border-radius: 8px; background: #fff; }
+        .muted { color: var(--muted); }
+        .error { color: #c62828; }
+        .ok { color: var(--ok); }
+        [u-offline] { color: var(--accent); }
+        {% block style %}{% endblock %}
+    </style>
+    {% block head %}{% endblock %}
+</head>
+<body>
+    <header class="demo">
+        <a href="/">← All demos</a>
+        <h1>{% block heading %}Demo{% endblock %}</h1>
+        <p>{% block summary %}{% endblock %}</p>
+        <span u-offline>offline</span>
+    </header>
+    <main>{% block content %}{{ slot }}{% endblock %}</main>
+    {% block scripts %}{% endblock %}
+    {{ unscripted_scripts("/app.wasm") }}
+</body>
+</html>

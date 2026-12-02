@@ -1,0 +1,99 @@
+{% extends "layouts.demo" %}
+
+{% block title %}Data lab{% endblock %}
+{% block heading %}Data lab{% endblock %}
+{% block summary %}Search, filter, sort and group 100,000 rows in your browser, and analyze a CSV that never leaves your machine.{% endblock %}
+
+{% block style %}
+        main { max-width: 76rem; }
+        .lab .source p { margin: 0 0 .4rem; }
+        .lab .source p:last-child { margin: 0; }
+        .lab .loading p { margin: .2rem 0; }
+        .lab .drop { display: block; border: 2px dashed #d1d5db; text-align: center; cursor: pointer; padding: .9rem 1.2rem; }
+        .lab .drop .muted { display: block; font-size: .85rem; margin-top: .3rem; }
+        .lab .drop input { font-size: .85rem; border: 0; padding: 0; }
+        .lab .drop .reading { display: none; color: var(--accent); font-weight: 600; }
+        .lab .drop.busy .reading { display: block; }
+        body.dragging .lab .drop { border-color: var(--accent); background: var(--soft); }
+        .lab .controls { display: flex; flex-wrap: wrap; gap: .7rem 1rem; align-items: flex-end; }
+        .lab .controls label { display: flex; flex-direction: column; font-size: .8rem; color: var(--muted); gap: .2rem; }
+        .lab .controls label.wide { flex: 1 1 16rem; }
+        .lab .controls label.narrow input { width: 6.5rem; }
+        .lab .controls input, .lab .controls select { color: var(--ink); font-size: .9rem; }
+        .lab .stats { margin: 0 0 1rem; display: flex; flex-wrap: wrap; gap: .3rem 1rem; align-items: baseline; }
+        .lab .times { display: flex; flex-wrap: wrap; gap: .3rem .9rem; font-size: .85rem; color: var(--muted); }
+        .lab .times b { color: var(--ink); font-variant-numeric: tabular-nums; font-weight: 600; }
+        .lab table { border-collapse: collapse; width: 100%; font-size: .85rem; }
+        .lab th, .lab td { text-align: left; padding: .3rem .55rem; border-bottom: 1px solid var(--line); white-space: nowrap; }
+        .lab td { max-width: 22rem; overflow: hidden; text-overflow: ellipsis; }
+        .lab .num { text-align: right; font-variant-numeric: tabular-nums; }
+        .lab th { font-size: .78rem; color: var(--muted); }
+        .lab th button.sort { border: 0; background: none; padding: 0; font: inherit; color: inherit; font-weight: 600; cursor: pointer; }
+        .lab th button.sort:hover { color: var(--accent); }
+        .lab th .arrow { color: var(--accent); }
+        .lab .scroll { overflow-x: auto; }
+        .lab .groups h2 { font-size: 1rem; margin: 0 0 .5rem; }
+        .lab .groups td.bar, .lab .groups th.bar { width: 30%; }
+        .lab .groups .bar i { display: block; height: .55rem; border-radius: 4px; background: var(--accent); opacity: .75; min-width: 2px; }
+        .lab .pager { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; justify-content: center; margin-top: .8rem; font-size: .9rem; }
+        .lab .pager button[disabled] { opacity: .4; cursor: default; }
+{% endblock %}
+
+{% block scripts %}
+    {# The CSV is read here, as text, and handed to the component, which parses it in Rust in
+       this tab. Nothing is sent to the server. #}
+    <script>
+    (() => {
+        const LIMIT = 20 * 1024 * 1024;
+        const send = (name, payload) => window.Unscripted?.dispatch(name, payload);
+
+        async function read(file) {
+            if (!file) return;
+            if (file.size > LIMIT) {
+                send('csv-error', `${file.name} is ${(file.size / 1048576).toFixed(1)} MB: this demo takes files up to 20 MB.`);
+                return;
+            }
+            const drop = document.getElementById('csv-drop');
+            drop?.classList.add('busy');
+            try {
+                const text = await file.text();
+                send('csv-loaded', { name: file.name, size: file.size, text });
+            } catch (error) {
+                send('csv-error', `${file.name} couldn't be read: ${error.message}`);
+            } finally {
+                // Let the parse's render land first.
+                setTimeout(() => drop?.classList.remove('busy'), 0);
+            }
+        }
+
+        document.addEventListener('change', (event) => {
+            if (event.target.id !== 'csv-file') return;
+            read(event.target.files[0]);
+            event.target.value = '';
+        });
+
+        // Drop a file anywhere on the page.
+        let depth = 0;
+        const hasFiles = (event) => [...(event.dataTransfer?.types ?? [])].includes('Files');
+        document.addEventListener('dragenter', (event) => {
+            if (!hasFiles(event)) return;
+            depth++;
+            document.body.classList.add('dragging');
+        });
+        document.addEventListener('dragleave', (event) => {
+            if (!hasFiles(event)) return;
+            if (--depth <= 0) { depth = 0; document.body.classList.remove('dragging'); }
+        });
+        document.addEventListener('dragover', (event) => {
+            if (hasFiles(event)) event.preventDefault();
+        });
+        document.addEventListener('drop', (event) => {
+            if (!hasFiles(event)) return;
+            event.preventDefault();
+            depth = 0;
+            document.body.classList.remove('dragging');
+            read(event.dataTransfer.files[0]);
+        });
+    })();
+    </script>
+{% endblock %}

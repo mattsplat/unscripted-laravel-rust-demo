@@ -1,0 +1,89 @@
+{% macro note(field) %}{% if shown[field] %}<p class="msg from-{{ shown[field].from }}"><span class="tag">{{ shown[field].from }}</span> {{ shown[field].message }}</p>{% endif %}{% endmacro %}
+{% macro verdict(v, title, empty) %}
+<div class="side state-{{ v.state or "idle" }}">
+    <h3>{{ title }}</h3>
+    {% if not v.state %}
+        <p class="muted">{{ empty }}</p>
+    {% else %}
+        <p class="verdict">{{ v.note }}</p>
+        {% if v.said %}
+            <ul>
+                {% for s in v.said %}<li u-key="{{ s.field }}-{{ loop.index }}" class="{{ "only" if s.server_only }}"><b>{{ s.label }}:</b> {{ s.message }}{% if s.server_only %} <span class="tag server">server only</span>{% endif %}</li>{% endfor %}
+            </ul>
+        {% endif %}
+    {% endif %}
+</div>
+{% endmacro %}
+<div class="signup">
+    <form class="card form" u-on:submit.prevent="submit" autocomplete="off" novalidate>
+        <div class="row {{ "bad" if shown.name }}">
+            <label for="su-name">Name</label>
+            <input id="su-name" u-model="name" autocomplete="off">
+            {{ note("name") }}
+        </div>
+        <div class="row {{ "bad" if shown.username }}">
+            <label for="su-username">Username <small class="muted">3–20 of a–z, 0–9, _</small></label>
+            <input id="su-username" u-model="username" autocomplete="off" spellcheck="false" autocapitalize="off">
+            {{ note("username") }}
+        </div>
+        <div class="row {{ "bad" if shown.email }}">
+            <label for="su-email">Email</label>
+            <input id="su-email" type="email" u-model="email" autocomplete="off">
+            {{ note("email") }}
+        </div>
+        <div class="pair">
+            <div class="row {{ "bad" if shown.password }}">
+                <label for="su-password">Password <small class="muted">10+, a letter and a digit</small></label>
+                <input id="su-password" type="password" u-model="password" autocomplete="new-password">
+                {{ note("password") }}
+            </div>
+            <div class="row {{ "bad" if shown.confirmation }}">
+                <label for="su-confirmation">Confirm password</label>
+                <input id="su-confirmation" type="password" u-model="confirmation" autocomplete="new-password">
+                {{ note("confirmation") }}
+            </div>
+        </div>
+        <div class="row narrow {{ "bad" if shown.age }}">
+            <label for="su-age">Age</label>
+            <input id="su-age" inputmode="numeric" u-model="age" autocomplete="off">
+            {{ note("age") }}
+        </div>
+        <div class="row {{ "bad" if shown.terms }}">
+            <label class="check"><input type="checkbox" u-model="terms"> I accept the terms</label>
+            {{ note("terms") }}
+        </div>
+
+        <div class="submit">
+            <button class="primary">Sign up</button>
+            <span u-loading="submit" class="muted">Asking the server…</span>
+            {% if all_good %}
+                <span class="live ok">✓ All good, says check()</span>
+            {% else %}
+                <span class="live muted">check() finds {{ problems }} {{ "problem" if problems == 1 else "problems" }}</span>
+            {% endif %}
+            <button type="button" class="link" u-on:click="reset">Start over</button>
+        </div>
+
+        <label class="skip {{ "on" if skip_browser }}">
+            <input type="checkbox" u-model="skip_browser">
+            <span><b>Skip the browser check</b><br><small>Submit without running check() first, and watch the server reject bad input with the same messages.</small></span>
+        </label>
+    </form>
+
+    {% if welcome %}<p class="card welcome ok">{{ welcome }}</p>{% endif %}
+
+    <section class="card compare">
+        <h2>The last submit</h2>
+        <div class="sides">
+            {{ verdict(browser, "Browser said", "Nothing yet. Press Sign up.") }}
+            {{ verdict(server, "Server said", "Nothing yet.") }}
+        </div>
+        {% if agree is not none %}
+            {% if agree %}
+                <p class="agree ok">✓ Same messages from both: one check() function, compiled into the wasm and the server.{% if server.said | selectattr("server_only") | list %} The server added only what the browser can't know.{% endif %}</p>
+            {% else %}
+                <p class="agree error">The two sides disagree. (They shouldn't: it's one function.)</p>
+            {% endif %}
+        {% endif %}
+    </section>
+</div>

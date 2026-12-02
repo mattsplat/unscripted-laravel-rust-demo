@@ -3,7 +3,7 @@
 
 use std::process::ExitCode;
 
-use components::Outpost;
+use components::{DataLab, Editor, ImageEditor, Markdown, Outpost, SecretChat, Signup};
 use laravel::prelude::*;
 use laravel::view::View;
 
@@ -20,12 +20,19 @@ async fn outpost() -> laravel::Result<View> {
 fn main() -> ExitCode {
     Application::configure()
         .with_providers(|providers| {
-            providers.add(unscripted_ui::Ui::new());
+            // The socket: the editor and the encrypted chat push to other pages.
+            providers.add(unscripted_ui::Ui::new().socket());
         })
         .with_routing(|routing, _| {
             routing.web(|route| {
                 route.view("/", "home");
                 route.get("/outpost", outpost);
+                route.get("/editor", unscripted_ui::page::<Editor>);
+                route.get("/signup", unscripted_ui::page::<Signup>);
+                route.get("/markdown", unscripted_ui::page::<Markdown>);
+                route.get("/image", unscripted_ui::page::<ImageEditor>);
+                route.get("/secret-chat", unscripted_ui::page::<SecretChat>);
+                route.get("/data", unscripted_ui::page::<DataLab>);
             });
         })
         .run()

@@ -1,0 +1,55 @@
+<section class="md">
+    {% if notice %}<p class="card md-notice">{{ notice }}</p>{% endif %}
+
+    {% if viewing %}
+    <div class="card md-viewing" id="md-viewing">
+        <div class="md-bar">
+            <strong>Published page {{ viewing.id }}: {{ viewing.title }}</strong>
+            <span class="muted">rendered by the server · {{ viewing.bytes }} bytes · fnv-1a {{ viewing.hash }}</span>
+            <span class="md-spacer"></span>
+            <button u-on:click="edit_copy">Edit a copy</button>
+            <button u-on:click="close">Back to the editor</button>
+        </div>
+        <p class="{% if viewing_ok %}ok{% else %}error{% endif %} md-check">{{ viewing_check }}</p>
+        <article class="md-preview">{{ viewing.html|safe }}</article>
+    </div>
+    {% else %}
+    <div class="md-grid" id="md-editor">
+        <div class="card md-pane">
+            <div class="md-bar">
+                <strong>Markdown</strong>
+                <span class="md-spacer"></span>
+                <button u-on:click="reset">Reset sample</button>
+                <button class="primary" u-on:click="publish">Publish</button>
+                <span u-loading="publish" class="muted">Publishing…</span>
+            </div>
+            <textarea u-model="source" spellcheck="false" autocomplete="off" aria-label="Markdown source">{{ source }}</textarea>
+            {% if error("source") %}<p class="error">{{ error("source") }}</p>{% endif %}
+        </div>
+        <div class="card md-pane">
+            <div class="md-bar">
+                <strong>Preview</strong>
+                <span class="muted">rendered {{ rendered_by }} in {{ render_time }} · {{ preview_bytes }} bytes · fnv-1a {{ preview_hash }}</span>
+            </div>
+            <article class="md-preview">{{ preview|safe }}</article>
+        </div>
+    </div>
+    {% if verdict %}<p class="card md-verdict {% if matched %}ok{% else %}error{% endif %}">{{ verdict }}</p>{% endif %}
+    {% endif %}
+
+    <div class="card">
+        <strong>Published</strong>
+        {% if pages %}
+        <ul class="md-pages">
+            {% for p in pages %}
+            <li u-key="{{ p.id }}">
+                <a href="?page={{ p.id }}" u-on:click.prevent="view({{ p.id }})">{{ p.id }}. {{ p.title }}</a>
+                <span class="muted">{{ p.bytes }} bytes · {{ p.hash }}</span>
+            </li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <p class="muted">Nothing yet. Publish the draft and the server renders it with the same function.</p>
+        {% endif %}
+    </div>
+</section>

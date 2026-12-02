@@ -1,0 +1,58 @@
+{% extends "layouts.demo" %}
+
+{% block title %}Collaborative editor{% endblock %}
+{% block heading %}Collaborative editor{% endblock %}
+{% block summary %}A shared document that keeps working offline, and merges when you're back.{% endblock %}
+
+{% block style %}
+    .editor-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; }
+    .editor-bar .room { display: flex; align-items: center; gap: .4rem; font-weight: 600; }
+    .editor-bar button { margin-left: auto; }
+    .badge { font-size: .85rem; font-weight: 600; padding: .15rem .6rem; border-radius: 999px; }
+    .badge-live { background: #e6f4ea; color: var(--ok); }
+    .badge-paused { background: #fff4e5; color: #b26a00; }
+    .badge-offline { background: var(--soft); color: var(--accent); }
+    textarea.doc { display: block; width: 100%; min-height: 18rem; resize: vertical; margin: 0 0 1rem;
+        font: 14px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; padding: .8rem 1rem; border-radius: 12px; }
+    .editor-notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: 0 1rem; }
+    .editor-notes h3 { font-size: .95rem; margin: 0 0 .4rem; }
+    .editor-notes p { margin: 0 0 .5rem; }
+    .log { margin: 0; padding-left: 1.1rem; }
+    .log li { margin: .15rem 0; }
+    .log li:first-child { font-weight: 600; }
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // When another tab's edit lands, the component re-renders the textarea, which would put the
+    // caret at the end. The component says so first ("editor-remote"): note the caret, and once
+    // the new text is in, put it back where it was, shifted by what changed before it.
+    (() => {
+        let saved = null;
+        const box = () => document.querySelector('[data-editor-text]');
+        function restore(last) {
+            const el = box();
+            if (!saved || !el) return;
+            if (el.value === saved.value) { if (last) saved = null; return; }
+            const { value: before, start, end, direction, scroll } = saved;
+            saved = null;
+            const after = el.value;
+            let p = 0;
+            while (p < before.length && p < after.length && before[p] === after[p]) p++;
+            let s = 0;
+            while (s < before.length - p && s < after.length - p && before[before.length - 1 - s] === after[after.length - 1 - s]) s++;
+            const changedEnd = before.length - s;
+            const shift = (i) => (i <= p ? i : i >= changedEnd ? i + after.length - before.length : after.length - s);
+            el.setSelectionRange(shift(start), shift(end), direction);
+            el.scrollTop = scroll;
+        }
+        window.addEventListener('editor-remote', () => {
+            const el = box();
+            if (!el || document.activeElement !== el) return;
+            saved = { value: el.value, start: el.selectionStart, end: el.selectionEnd, direction: el.selectionDirection, scroll: el.scrollTop };
+            queueMicrotask(() => restore(false));
+            setTimeout(() => restore(true), 0);
+        });
+    })();
+</script>
+{% endblock %}

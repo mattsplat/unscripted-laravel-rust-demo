@@ -1,0 +1,142 @@
+<section class="lab" u-init="generate">
+    {% if not ready %}
+    <div class="card loading">
+        <p><strong>Generating 100,000 rows in your browser…</strong></p>
+        <p class="muted">They're made here, by Rust compiled to WebAssembly, from a fixed seed. Nothing is downloaded but the code.</p>
+    </div>
+    {% else %}
+    <div class="card source">
+        {% if source == "csv" %}
+        <p>
+            <strong>{{ file }}</strong> <span class="muted">· {{ file_size }} · {{ rows_total }} rows · {{ columns|length }} columns · parsed in {{ loaded_in }}</span><br>
+            <span class="ok">This file never left your machine.</span> <span class="muted">It was read and parsed in this tab; nothing was uploaded. It works offline too.</span>
+            {% if ragged %}<br><span class="muted">{{ ragged }} row{{ "s" if ragged != 1 }} didn't have {{ columns|length }} cells, and were padded or cut.</span>{% endif %}
+        </p>
+        <button u-on:click="use_generated">Back to the 100,000 generated rows</button>
+        {% else %}
+        <p>
+            <strong>{{ rows_total }} rows</strong> generated in your browser{% if loaded_in %} in <strong>{{ loaded_in }}</strong>{% endif %}
+            <span class="muted">(seed 42, the same every time). Every search, filter, sort and group below runs here, in Rust: no server round trips, and it works offline.</span>
+        </p>
+        {% endif %}
+    </div>
+    {% endif %}
+
+    {% if error %}<p class="error">{{ error }}</p>{% endif %}
+
+    <label class="card drop" id="csv-drop" u-ignore>
+        <strong>Drop a CSV here</strong>, or <input type="file" id="csv-file" accept=".csv,.tsv,.txt,text/csv,text/plain">
+        <span class="muted">Up to 20 MB. Quoted fields, commas and newlines in quotes, and a header row are understood; numeric columns are found for you. The file stays on your machine.</span>
+        <span class="reading">Reading…</span>
+    </label>
+
+    {% if ready %}
+    <div class="card controls">
+        <label class="wide">Search {% if source == "csv" %}text columns{% else %}name, company, city{% endif %}
+            <input type="search" u-model="q" placeholder="e.g. acme berlin" autocomplete="off">
+        </label>
+        {% if filter_choices %}
+        <label>Only
+            <select u-model="filter">
+                <option value="">Everything</option>
+                {% for group in filter_choices %}
+                <optgroup label="{{ group.label }}">
+                    {% for choice in group.choices %}<option value="{{ choice.value }}">{{ choice.label }}</option>{% endfor %}
+                </optgroup>
+                {% endfor %}
+            </select>
+        </label>
+        {% endif %}
+        {% if measure_choices %}
+        <label>Range of
+            <select u-model="measure">
+                {% for m in measure_choices %}<option value="{{ m }}">{{ m }}</option>{% endfor %}
+            </select>
+        </label>
+        <label class="narrow">From <input type="number" u-model.number="min" placeholder="min" autocomplete="off"></label>
+        <label class="narrow">To <input type="number" u-model.number="max" placeholder="max" autocomplete="off"></label>
+        {% endif %}
+        <label>Sort by
+            <select u-model="sort">
+                <option value="">As they came</option>
+                {% for choice in sort_choices %}<option value="{{ choice.value }}">{{ choice.label }}</option>{% endfor %}
+            </select>
+        </label>
+        <label>Direction
+            <select u-model.boolean="desc">
+                <option value="false">Ascending</option>
+                <option value="true">Descending</option>
+            </select>
+        </label>
+        <label>Group by
+            <select u-model="group">
+                <option value="">Nothing</option>
+                {% for g in group_choices %}<option value="{{ g }}">{{ g }}</option>{% endfor %}
+            </select>
+        </label>
+        <button class="reset" u-on:click="clear">Clear</button>
+    </div>
+
+    <p class="stats">
+        <strong>{{ matching }}</strong> of {{ rows_total }} match
+        <span class="times">
+            <span title="Search and filters">filter <b>{{ time.filter }}</b></span>
+            <span title="Sorting all rows">sort <b>{{ time.sort }}</b></span>
+            {% if time.group %}<span title="Grouping the matches">group <b>{{ time.group }}</b></span>{% endif %}
+            <span title="Building the page of rows">page <b>{{ time.page }}</b></span>
+            <span title="All of it">total <b>{{ time.total }}</b></span>
+        </span>
+    </p>
+
+    {% if groups %}
+    <div class="card groups">
+        <h2>By {{ group }} <span class="muted">· {{ group_note }}</span></h2>
+        <table>
+            <thead><tr><th>{{ group }}</th><th class="num">rows</th><th class="bar"></th>{% if measure %}<th class="num">sum of {{ measure }}</th><th class="num">average</th>{% endif %}</tr></thead>
+            <tbody>
+                {% for g in groups %}
+                <tr u-key="{{ g.name }}">
+                    <td>{{ g.name }}</td>
+                    <td class="num">{{ g.count }}</td>
+                    <td class="bar"><i style="width: {{ g.share }}%"></i></td>
+                    {% if measure %}<td class="num">{{ g.sum }}</td><td class="num">{{ g.avg }}</td>{% endif %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+
+    <div class="card rows">
+        {% if rows %}
+        <div class="scroll">
+            <table>
+                <thead>
+                    <tr>
+                        {% for col in columns %}
+                        <th class="{{ 'num' if col.numeric }}"><button class="sort" u-on:click="sort_by({{ loop.index0 }})" title="Sort by {{ col.name }}">{{ col.name }} <span class="arrow">{{ col.arrow }}</span></button></th>
+                        {% endfor %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in rows %}
+                    <tr>
+                        {% for cell in row %}<td class="{{ 'num' if columns[loop.index0].numeric }}">{{ cell }}</td>{% endfor %}
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <nav class="pager">
+            <button u-on:click="go(1)" {% if page <= 1 %}disabled{% endif %}>« First</button>
+            <button u-on:click="go({{ page - 1 }})" {% if page <= 1 %}disabled{% endif %}>‹ Previous</button>
+            <span>Rows {{ showing }} of {{ matching }} · page {{ page }} of {{ pages }}</span>
+            <button u-on:click="go({{ page + 1 }})" {% if page >= pages %}disabled{% endif %}>Next ›</button>
+            <button u-on:click="go({{ pages }})" {% if page >= pages %}disabled{% endif %}>Last »</button>
+        </nav>
+        {% else %}
+        <p class="muted">No rows match. <button u-on:click="clear">Clear the search and filters</button></p>
+        {% endif %}
+    </div>
+    {% endif %}
+</section>
