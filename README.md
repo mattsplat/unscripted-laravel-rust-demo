@@ -10,18 +10,15 @@ You need Rust 1.99 or later. You don't need a database.
 
 ```sh
 git clone https://github.com/mattsplat/unscripted-laravel-rust-demo.git
-cd unscripted-laravel-rust-demo
-rustup target add wasm32-wasip1
+cd unscripted-laravel-rust-demo/app
 
-# The components, built for the browser
-cargo build -p components --lib --release --target wasm32-wasip1 \
-  && cp target/wasm32-wasip1/release/components.wasm app/public/app.wasm
-
-# The app: key:generate makes app/.env with a new APP_KEY
-cd app
+# key:generate makes app/.env with a new APP_KEY
 cargo run -- key:generate
 cargo run    # http://127.0.0.1:8000
 ```
+
+The components' browser build, `app/public/app.wasm`, is in the repo, so you don't need to build it
+yourself.
 
 Outpost also needs its game server. Run it in another terminal from the repo's root:
 
@@ -75,8 +72,18 @@ Run every test from the repo's root:
 cargo test --workspace
 ```
 
-After you change `components/`, rebuild the wasm with the `cargo build ... && cp ...` command from
-Installation. For production, shrink it with Binaryen's `wasm-opt`:
+After you change `components/`, rebuild `app/public/app.wasm` and commit it with your change.
+Otherwise the browser runs the old components against the new server. Run this from the repo's
+root:
+
+```sh
+rustup target add wasm32-wasip1      # once
+cargo build -p components --lib --release --target wasm32-wasip1 \
+  && cp target/wasm32-wasip1/release/components.wasm app/public/app.wasm
+```
+
+The build is committed because Laravel Cloud's build has no `rustup`, so it can't add the wasm
+target. To make the file smaller, run Binaryen's `wasm-opt` on it before you commit:
 
 ```sh
 wasm-opt -Oz --enable-bulk-memory --enable-sign-ext --enable-nontrapping-float-to-int \
