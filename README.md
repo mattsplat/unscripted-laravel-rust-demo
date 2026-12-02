@@ -1,74 +1,109 @@
 # Unscripted on Laravel for Rust
 
-The Unscripted demo, on [Laravel for Rust](https://github.com/laravel/rust-framework), with
-components from [unscripted-ui](https://github.com/mattsplat/unscripted-ui-rust) that run in the
-browser. The PHP version is [unscripted-laravel-demo](https://github.com/mattsplat/unscripted-laravel-demo).
+Demos of [unscripted-ui](https://github.com/mattsplat/unscripted-ui-rust): components written in
+Rust that run in the browser as WebAssembly, on [Laravel for Rust](https://laravel.com/rust). The PHP
+version is [unscripted-laravel-demo](https://github.com/mattsplat/unscripted-laravel-demo).
 
-## Outpost
+## Installation
 
-A team shooter (Raiders against Guards, team deathmatch), ported from the PHP demo.
-
-- `outpost/`: the game and its game server, copied from the PHP demo unchanged. The game is Rust
-  drawn with WebGL 2 (`outpost/src`), built with wasm-bindgen into `app/public/wasm/outpost`. The
-  game server (`outpost/server`, native Rust) runs the game 60 times a second and decides every
-  move and hit. See `outpost/README.md` for how it plays over the network, the bots and the map.
-- `components/src/outpost.rs` and `components/templates/outpost.html`: the HUD (joining, health,
-  the kill feed, the scores, the bots' level), an unscripted-ui component. In the PHP demo it was a
-  PHP component running in the browser; here it's Rust running in the browser.
-- `app/resources/views/outpost.html`: the page, the HUD's static parts and the sounds.
-
-The game talks to the page with `outpost-*` events (`outpost-hp`, `outpost-kill`, ...). The page
-passes them to the HUD with `Unscripted.dispatch`, and the HUD's `#[on("outpost-hp")]` actions run
-in the browser, at the game's pace, with no server call. What the HUD asks of the game (joining,
-the bots' level) comes back as `outpost:join` and `outpost:level` events, which the page hands to
-`window.outpost`.
-
-## Running it
+You need Rust 1.99 or later. You don't need a database.
 
 ```sh
-# Once: the components' wasm, which the HUD and the demos run in the browser
-# (needs rustup target add wasm32-wasip1)
+git clone https://github.com/mattsplat/unscripted-laravel-rust-demo.git
+cd unscripted-laravel-rust-demo
+rustup target add wasm32-wasip1
+
+# The components, built for the browser
 cargo build -p components --lib --release --target wasm32-wasip1 \
   && cp target/wasm32-wasip1/release/components.wasm app/public/app.wasm
 
-# The game server, on port 8082 (OUTPOST_PORT to change it; OUTPOST_BOTS for the team size)
-cd outpost/server && cargo run --release -- ../../app/resources/outpost/map.json
-
-# The app, in another terminal
-cd app && cp .env.example .env && sed -i '' "s|^APP_KEY=|APP_KEY=base64:$(openssl rand -base64 32)|" .env
-cargo run    # http://127.0.0.1:8000/outpost
+# The app: key:generate makes app/.env with a new APP_KEY
+cd app
+cargo run -- key:generate
+cargo run    # http://127.0.0.1:8000
 ```
 
-With the game server somewhere else, set `OUTPOST_SERVER_URL=wss://...` for the app (read by the
-`OutpostServer` config section in `app/src/config/outpost.rs`). The app answers health checks at `/up`.
+Outpost also needs its game server. Run it in another terminal from the repo's root:
 
-`cd app && cargo test` runs the page tests in `app/tests/` and the docs' unit tests.
+```sh
+cd outpost/server && cargo run --release -- ../../app/resources/outpost/map.json
+```
 
-## The app's layout
+It listens on port 8082. Set `OUTPOST_PORT` to change the port and `OUTPOST_BOTS` to change the
+team size. If the game server runs somewhere else, set `OUTPOST_SERVER_URL=wss://...` in `app/.env`.
 
-`app/` follows the layout of a new Laravel for Rust app: `src/main.rs` runs `configure` from
-`src/app.rs`, routes are in `src/routes/web.rs`, handlers in `src/http/handlers/`, config sections in
-`src/config/`, and `src/testing.rs` builds the app for `#[laravel::test]`. `.cargo/config.toml`
-uses Laravel for Rust's shared build cache (`~/.cargo/build/laravel-rust`), so `cargo clean --workspace`
-cleans only this project.
+## The demos
 
-To rebuild the game itself (the built files are already in `app/public/wasm/outpost`), with the
-wasm32-unknown-unknown target and wasm-bindgen-cli 0.2.130:
+| Page | What it shows |
+| --- | --- |
+| `/outpost` | A team shooter: Raiders against Guards, team deathmatch. |
+| `/editor` | A collaborative editor built on the yrs CRDT. Edits made offline merge when you reconnect. |
+| `/signup` | One `check()` function validates the form as you type, and again on the server, with the same messages. |
+| `/markdown` | pulldown-cmark renders the live preview. When you publish, the server's render matches it byte for byte. |
+| `/image` | Resize, crop, rotate and filter a photo in the browser, then upload only the small result. |
+| `/secret-chat` | End-to-end encrypted chat. The keys stay in the browser, and the server relays only ciphertext. |
+| `/data` | Search, sort and group 100,000 rows in the browser, or drop in a CSV that never leaves your machine. |
+| `/docs` | unscripted-ui's documentation, from the version the app is built with. |
+
+## How it's put together
+
+- `app/`: the Laravel for Rust app. It uses the same layout as a new Laravel for Rust app:
+  - `src/app.rs` configures it.
+  - `src/routes/web.rs` has the routes.
+  - `src/http/handlers/` has the handlers.
+  - `src/config/` has the config sections.
+  - `tests/` has the page tests.
+- `components/`: the components and their templates. They're compiled twice: to wasm for the
+  browser, and natively for `app`, which renders their first view.
+- `outpost/`: the game and its game server, copied from the PHP demo.
+  - The game (`outpost/src`) is Rust drawn with WebGL 2. Its built files are in
+    `app/public/wasm/outpost`.
+  - The game server (`outpost/server`) runs the game 60 times a second and decides every move and
+    hit.
+  - `outpost/README.md` explains the netcode, the bots and the map. Its paths and `npm` commands
+    are the PHP demo's.
+
+Outpost's HUD (`components/src/outpost.rs`) runs in the browser. It hears the game's `outpost-*`
+events, such as `outpost-hp` and `outpost-kill`, through `Unscripted.dispatch`, and makes no server
+calls. It sends requests back to the game as `outpost:join` and `outpost:level` events.
+
+## Development
+
+Run every test from the repo's root:
+
+```sh
+cargo test --workspace
+```
+
+After you change `components/`, rebuild the wasm with the `cargo build ... && cp ...` command from
+Installation. For production, shrink it with Binaryen's `wasm-opt`:
+
+```sh
+wasm-opt -Oz --enable-bulk-memory --enable-sign-ext --enable-nontrapping-float-to-int \
+  app/public/app.wasm -o app/public/app.wasm
+```
+
+To rebuild the game, you need the `wasm32-unknown-unknown` target and wasm-bindgen-cli 0.2.130:
 
 ```sh
 cd outpost && cargo build --target wasm32-unknown-unknown --release \
-  && wasm-bindgen --target web --no-typescript --out-dir ../app/public/wasm/outpost target/wasm32-unknown-unknown/release/outpost.wasm
+  && wasm-bindgen --target web --no-typescript --out-dir ../app/public/wasm/outpost \
+     target/wasm32-unknown-unknown/release/outpost.wasm
 ```
 
-For production, shrink `app/public/app.wasm` with Binaryen's `wasm-opt`:
-`wasm-opt -Oz --enable-bulk-memory --enable-sign-ext --enable-nontrapping-float-to-int app/public/app.wasm -o app/public/app.wasm`.
+`unscripted-ui` comes from GitHub. The root `Cargo.toml` pins it to a commit. To work against a
+local copy instead, add this to the root `Cargo.toml`:
 
-`unscripted-ui` isn't on crates.io yet, so it comes from GitHub, pinned to a commit in the root
-`Cargo.toml` (`[workspace.dependencies]`). To try a local copy, add
-`[patch."https://github.com/mattsplat/unscripted-ui-rust"] unscripted-ui = { path = "../unscripted-ui-rust" }`
-to the root `Cargo.toml`.
+```toml
+[patch."https://github.com/mattsplat/unscripted-ui-rust"]
+unscripted-ui = { path = "../unscripted-ui-rust" }
+```
+
+Builds use Laravel for Rust's shared build cache in `~/.cargo/build/laravel-rust`. Running
+`cargo clean` on its own empties that cache for every Laravel for Rust app on your machine. Use
+`cargo clean --workspace` to clean only this project.
 
 ## License
 
-The code is MIT. The guns' models are Quaternius's Ultimate Gun Pack, CC0
-(`outpost/models/LICENSE.txt`).
+The code is MIT licensed. The gun models are from Quaternius's Ultimate Gun Pack, which is CC0 (see
+`outpost/models/LICENSE.txt`).
