@@ -624,7 +624,7 @@ pub struct DataLab {
     loaded_in: String,
     /// Rows that didn't have the header's number of cells.
     ragged: usize,
-    error: String,
+    problem: String,
     rows_total: String,
     matching: String,
     matching_n: usize,
@@ -850,7 +850,7 @@ impl DataLab {
     /// Back from a CSV to the generated rows.
     pub fn use_generated(&mut self) {
         self.reset();
-        (self.file, self.file_size, self.error, self.ragged) = (String::new(), String::new(), String::new(), 0);
+        (self.file, self.file_size, self.problem, self.ragged) = (String::new(), String::new(), String::new(), 0);
         STORE.with(|s| s.borrow_mut().csv = None);
         let started = Instant::now();
         let table = generate(GENERATED_ROWS, SEED);
@@ -887,17 +887,17 @@ impl DataLab {
         match table_from_csv(&file.text) {
             Ok((table, ragged)) => {
                 self.loaded_in = fmt_time(started.elapsed());
-                (self.file, self.file_size, self.error, self.ragged) = (file.name, fmt_bytes(file.size), String::new(), ragged);
+                (self.file, self.file_size, self.problem, self.ragged) = (file.name, fmt_bytes(file.size), String::new(), ragged);
                 self.reset();
                 self.load(Rc::new(table), "csv");
             }
-            Err(error) => self.error = format!("{}: {error}", file.name),
+            Err(error) => self.problem = format!("{}: {error}", file.name),
         }
     }
 
     #[on("csv-error")]
     pub fn csv_error(&mut self, message: String) {
-        self.error = message;
+        self.problem = message;
     }
 
     fn updated(&mut self, field: &str) {
@@ -1094,7 +1094,7 @@ mod tests {
         assert_eq!(lab.groups[0].name, "apple");
         assert_eq!(lab.groups[0].avg, "2.00");
         lab.csv_loaded(CsvFile { name: "bad.csv".into(), size: 0.0, text: String::new() });
-        assert!(lab.error.contains("empty"));
+        assert!(lab.problem.contains("empty"));
         lab.use_generated();
         assert_eq!(lab.source, "generated");
         assert_eq!(lab.matching_n, 100_000);

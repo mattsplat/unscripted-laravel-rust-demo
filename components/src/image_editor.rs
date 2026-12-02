@@ -175,7 +175,7 @@ impl ImageEditor {
 
     /// In the browser, after `u-model` changes a setting.
     fn updated(&mut self, field: &str) {
-        if field == "settings" {
+        if field.starts_with("settings") {
             self.clamp();
             self.schedule();
         }

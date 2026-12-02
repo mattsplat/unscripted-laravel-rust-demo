@@ -51,7 +51,7 @@ pub struct Kill {
 #[component(template = "templates/outpost.html")]
 pub struct Outpost {
     pub name: String,
-    error: Option<String>,
+    problem: Option<String>,
     /// The game server's socket: connecting, open or closed.
     status: String,
     /// You, once in.
@@ -83,7 +83,7 @@ impl Default for Outpost {
     fn default() -> Self {
         Self {
             name: String::new(),
-            error: None,
+            problem: None,
             status: "connecting".into(),
             me: None,
             hp: 100,
@@ -114,10 +114,10 @@ impl Outpost {
         let name = self.name.trim().to_owned();
         if name.is_empty() {
             // The input stops at 16 letters, and the game server cuts any more.
-            self.error = Some("Pick a callsign.".into());
+            self.problem = Some("Pick a callsign.".into());
             return;
         }
-        self.error = None;
+        self.problem = None;
         unscripted_ui::dispatch("outpost:join", name);
     }
 

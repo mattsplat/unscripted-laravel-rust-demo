@@ -37,7 +37,7 @@
                 <input u-model="name" placeholder="Callsign" maxlength="16" autocomplete="off" autofocus>
                 <button>Deploy</button>
             </form>
-            {% if error %}<p class="error">{{ error }}</p>{% endif %}
+            {% if problem %}<p class="error">{{ problem }}</p>{% endif %}
             {{ bots() }}
         </div>
     {% else %}
