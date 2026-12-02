@@ -3,6 +3,8 @@
 
 use std::process::ExitCode;
 
+mod docs;
+
 use components::{DataLab, Editor, ImageEditor, Markdown, Outpost, SecretChat, Signup};
 use laravel::prelude::*;
 use laravel::view::View;
@@ -33,6 +35,8 @@ fn main() -> ExitCode {
                 route.get("/image", unscripted_ui::page::<ImageEditor>);
                 route.get("/secret-chat", unscripted_ui::page::<SecretChat>);
                 route.get("/data", unscripted_ui::page::<DataLab>);
+                route.get("/docs", docs::index);
+                route.get("/docs/{page}", docs::page);
             });
         })
         .run()
