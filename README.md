@@ -4,6 +4,8 @@ Demos of [unscripted-ui](https://github.com/mattsplat/unscripted-ui-rust): compo
 Rust that run in the browser as WebAssembly, on [Laravel for Rust](https://laravel.com/rust). The PHP
 version is [unscripted-laravel-demo](https://github.com/mattsplat/unscripted-laravel-demo).
 
+**[Read the docs](https://unscripted-rust.splat.codes/docs)**
+
 ## Installation
 
 You need Rust 1.99 or later. You don't need a database.
@@ -40,7 +42,7 @@ team size. If the game server runs somewhere else, set `OUTPOST_SERVER_URL=wss:/
 | `/image` | Resize, crop, rotate and filter a photo in the browser, then upload only the small result. |
 | `/secret-chat` | End-to-end encrypted chat. The keys stay in the browser, and the server relays only ciphertext. |
 | `/data` | Search, sort and group 100,000 rows in the browser, or drop in a CSV that never leaves your machine. |
-| `/docs` | unscripted-ui's documentation, from the version the app is built with. |
+| `/docs` | unscripted-ui's documentation, from the version the app is built with ([online](https://unscripted-rust.splat.codes/docs)). |
 
 ## How it's put together
 
